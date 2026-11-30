@@ -185,6 +185,12 @@ the event. The first failure of each filter is written once to the Bugsee log an
 with the exception's class only: its message may quote the event. Later failures of that filter
 are not reported.
 
+## Attachments
+
+A report holds at most 5 attachments of at most 3 MB each on both platforms; the SDKs 6 kept 3.
+The attachments of `setReportAttachmentsProvider` and `BugseeExtendedReport.addAttachment` count
+together. An attachment over 3 MB is not added, and a warning is logged.
+
 ## Extended reports
 
 The SDKs 7 create no report while Bugsee is not launched (iOS SDK 7 also while it is launching),
