@@ -18,9 +18,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 /**
- * The iOS SDK drops an attachment over `MAX_SIZE_ATTACHMENT` (3 MB) or an empty one with only an
- * internal log, so the wrapper skips such attachments itself, with a warning, and checks the size
- * of a file before reading it.
+ * The iOS SDK drops an attachment over 3 MB or an empty one, so the wrapper skips such attachments
+ * itself, with a warning, and checks the size of a file before reading it.
  */
 class BugseeAttachmentLimitsIosTest {
     private val files = mutableListOf<String>()
@@ -41,6 +40,29 @@ class BugseeAttachmentLimitsIosTest {
 
         assertEquals(MAX_ATTACHMENT_BYTES + 1, BugseeIOSUtils.fileSize(path))
         assertNull(BugseeIOSUtils.fileSize(path + ".missing"))
+    }
+
+    @Test
+    fun `fileSize follows a symbolic link to the file`() {
+        val link = symlinkTo(writeFile(MAX_ATTACHMENT_BYTES + 1))
+
+        assertEquals(MAX_ATTACHMENT_BYTES + 1, BugseeIOSUtils.fileSize(link))
+    }
+
+    @Test
+    fun `a symbolic link to a file within the limit is converted`() {
+        val link = symlinkTo(writeFile(10))
+
+        val native = assertNotNull(BugseeIOSUtils.convertAttachment(BugseeAttachment.create("log", link)))
+
+        assertEquals(10uL, native.data.length)
+    }
+
+    @Test
+    fun `a symbolic link to a file over the limit is not converted`() {
+        val link = symlinkTo(writeFile(MAX_ATTACHMENT_BYTES + 1))
+
+        assertNull(BugseeIOSUtils.convertAttachment(BugseeAttachment.create("log", link)))
     }
 
     @Test
@@ -110,6 +132,15 @@ class BugseeAttachmentLimitsIosTest {
     }
 
     private fun dataAttachment(size: Long) = BugseeAttachment.create("blob", ByteArray(size.toInt()))
+
+    private fun symlinkTo(target: String): String {
+        val link = NSTemporaryDirectory() + "attachment-link-" + NSUUID().UUIDString + ".log"
+        check(NSFileManager.defaultManager.createSymbolicLinkAtPath(link, withDestinationPath = target, error = null)) {
+            "cannot link $link"
+        }
+        files += link
+        return link
+    }
 
     @OptIn(BetaInteropApi::class)
     private fun writeFile(size: Long): String {

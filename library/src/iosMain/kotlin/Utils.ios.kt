@@ -7,12 +7,10 @@ import kotlinx.cinterop.*
 import swiftPMImport.com.bugsee.library.BugseeLifecycleEventType
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSFileSize
-import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.create
 import platform.Foundation.dataWithContentsOfURL
+import platform.posix.stat
 
 private const val TAG = "Utils"
 
@@ -144,13 +142,14 @@ internal class BugseeIOSUtils {
             return nativeAttachment(name, filePath.substringAfterLast('/').ifEmpty { name }, data)
         }
 
-        internal fun fileSize(path: String): Long? {
-            val attributes = NSFileManager.defaultManager.attributesOfItemAtPath(path, null) ?: return null
-            return when (val size = attributes[NSFileSize]) {
-                is Number -> size.toLong()
-                is NSNumber -> size.longLongValue
-                else -> null
-            }
+        /**
+         * The size of the file at [path], or `null` when there is none. Follows symbolic links, as
+         * reading the file does (`stat`, as the SDK's `BGSAttachmentFileSize`);
+         * `attributesOfItemAtPath` would give the size of the link itself.
+         */
+        internal fun fileSize(path: String): Long? = memScoped {
+            val info = alloc<stat>()
+            if (stat(path, info.ptr) == 0) info.st_size else null
         }
 
         // The iOS SDK also drops an empty attachment, and logs that only to its internal log.
