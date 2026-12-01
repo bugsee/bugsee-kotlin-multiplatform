@@ -1,6 +1,9 @@
 package com.bugsee.kmp.internal
 
 import swiftPMImport.com.bugsee.library.BugseeOptions
+import swiftPMImport.com.bugsee.library.BugseeStatus
+import swiftPMImport.com.bugsee.library.BugseeStatusLaunched
+import swiftPMImport.com.bugsee.library.BugseeStatusStopped
 import swiftPMImport.com.bugsee.library.BugseeTheme
 import swiftPMImport.com.bugsee.library.setWrapper
 import com.bugsee.kmp.BugseeAppearance
@@ -131,24 +134,17 @@ public actual class BugseeInternal {
     }
 
     public actual fun launch(apiKey: String, options: BugseeLaunchOptions?) {
-        BugseeSDK.launchWithToken(apiKey, nativeOptions(options), onStarted(options))
+        if (launchAppliesOptions(sdkStatus())) {
+            setKotlinCrashReporting(reportsKotlinCrashes(options))
+        }
+        BugseeSDK.launchWithToken(apiKey, nativeOptions(options))
     }
 
     @Suppress("UNCHECKED_CAST")
     private fun nativeOptions(options: BugseeLaunchOptions?): BugseeOptions? =
         options?.let { BugseeOptions.optionsFrom(it.toMap() as? Map<Any?, *>) }
 
-    // Installs the Kotlin unhandled-exception hook once the SDK has started, by launch or relaunch,
-    // unless the KMP options turn crash detection off (no options: on). It is installed once per
-    // process, so an earlier launch that skipped it leaves it to a later launch or relaunch.
-    private fun onStarted(options: BugseeLaunchOptions?): (Boolean) -> Unit {
-        val installExceptionHook = shouldInstallUnhandledExceptionHook(options)
-        return { started ->
-            if (started && installExceptionHook) {
-                setBugseeUnhandledExceptionHook()
-            }
-        }
-    }
+    private fun sdkStatus(): BugseeStatus = BugseeSDK.sharedInstance()?.status ?: BugseeStatusStopped
 
     public actual fun stop() {
         BugseeSDK.stop({})
@@ -158,10 +154,12 @@ public actual class BugseeInternal {
         relaunch(null as BugseeLaunchOptions?)
     }
 
-    // relaunchWithDictionaryOptions is relaunchWithOptions over +[BugseeOptions optionsFrom:]; the
-    // variant with a started block lets a relaunch install the Kotlin crash hook as launch does.
+    // relaunchWithDictionaryOptions is relaunchWithOptions over +[BugseeOptions optionsFrom:].
     public actual fun relaunch(options: BugseeLaunchOptions?) {
-        BugseeSDK.relaunchWithOptions(nativeOptions(options), onStarted(options))
+        if (relaunchAppliesOptions(sdkStatus())) {
+            setKotlinCrashReporting(reportsKotlinCrashes(options))
+        }
+        BugseeSDK.relaunchWithOptions(nativeOptions(options))
     }
 
     // Like launch: a raw map goes through BugseeLaunchOptions.
@@ -447,9 +445,18 @@ public actual class BugseeInternal {
     }
 }
 
-/** The KMP unhandled-exception hook follows [BugseeLaunchOptions.detectAndReportCrash] (default on). */
-internal fun shouldInstallUnhandledExceptionHook(options: BugseeLaunchOptions?): Boolean =
+/** Kotlin crashes are reported as [BugseeLaunchOptions.detectAndReportCrash] says (default on). */
+internal fun reportsKotlinCrashes(options: BugseeLaunchOptions?): Boolean =
     options?.detectAndReportCrash ?: true
+
+// The SDK applies the options of a launch only when it is stopped: it answers a launch while it is
+// starting or running as already launched, keeping the options of the running session, and refuses
+// one while it is stopping. A stopped SDK that refuses a launch (an invalid or killed token) stays
+// stopped, and files no Kotlin crash whatever the hook does.
+internal fun launchAppliesOptions(status: BugseeStatus): Boolean = status == BugseeStatusStopped
+
+// The SDK relaunches only a launched SDK, and refuses a relaunch otherwise.
+internal fun relaunchAppliesOptions(status: BugseeStatus): Boolean = status == BugseeStatusLaunched
 
 // The SDK's sanitizer is a stateless singleton that works in any SDK state; it is looked up on each
 // call, as the SDK's own filter example does.
