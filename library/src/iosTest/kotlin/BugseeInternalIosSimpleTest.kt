@@ -170,8 +170,7 @@ class BugseeInternalIosSimpleTest {
         }
     }
 
-    // relaunch goes through relaunchWithOptions:started: so that a started relaunch can install the
-    // Kotlin crash hook; before a launch the SDK refuses it and the block gets NO.
+    // Before a launch the SDK refuses a relaunch.
     @Test
     fun `relaunch before launch does not throw`() {
         val bugseeInternal = BugseeInternal()
