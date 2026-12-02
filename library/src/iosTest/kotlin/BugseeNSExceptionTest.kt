@@ -85,6 +85,27 @@ class BugseeNSExceptionTest {
             BugseeNSException(throwable).reason,
         )
     }
+
+    // The crash hook builds its report here: a getter that throws must not lose the report.
+    @Test
+    fun `a message getter that throws leaves the message out`() {
+        val throwable = BrokenMessageException(cause = IllegalStateException("Inner"))
+
+        assertEquals("Caused by: kotlin.IllegalStateException: Inner", BugseeNSException(throwable).reason)
+    }
+
+    @Test
+    fun `a cause getter that throws ends the causes`() {
+        assertEquals("Outer", BugseeNSException(BrokenCauseException("Outer")).reason)
+    }
+}
+
+private class BrokenMessageException(cause: Throwable) : Exception(cause) {
+    override val message: String get() = throw IllegalStateException("message failed")
+}
+
+private class BrokenCauseException(message: String) : Exception(message) {
+    override val cause: Throwable get() = throw IllegalStateException("cause failed")
 }
 
 // Throwable.cause is open: a subclass can link two exceptions into a cycle.

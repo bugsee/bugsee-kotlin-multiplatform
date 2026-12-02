@@ -131,23 +131,22 @@ public actual class BugseeInternal {
     }
 
     public actual fun launch(apiKey: String, options: BugseeLaunchOptions?) {
-        BugseeSDK.launchWithToken(apiKey, nativeOptions(options), onStarted(options))
+        installKotlinCrashHook(options)
+        BugseeSDK.launchWithToken(apiKey, nativeOptions(options))
     }
 
     @Suppress("UNCHECKED_CAST")
     private fun nativeOptions(options: BugseeLaunchOptions?): BugseeOptions? =
         options?.let { BugseeOptions.optionsFrom(it.toMap() as? Map<Any?, *>) }
 
-    // Installs the Kotlin unhandled-exception hook once the SDK has started, by launch or relaunch,
-    // unless the KMP options turn crash detection off (no options: on). It is installed once per
-    // process, so an earlier launch that skipped it leaves it to a later launch or relaunch.
-    private fun onStarted(options: BugseeLaunchOptions?): (Boolean) -> Unit {
-        val installExceptionHook = shouldInstallUnhandledExceptionHook(options)
-        return { started ->
-            if (started && installExceptionHook) {
-                setBugseeUnhandledExceptionHook()
-            }
-        }
+    // Installs the Kotlin unhandled-exception hook before the SDK's launch or relaunch call, unless
+    // the KMP options turn crash detection off (no options: on). The SDK arms its crash handling
+    // inside that call, but calls its started block only once capture has started, later on the main
+    // queue, so a hook installed from there would miss a Kotlin crash in between. The hook is
+    // installed once per process, so an earlier launch that skipped it leaves it to a later launch or
+    // relaunch. It cannot be taken out: once installed, it hands every Kotlin crash to the SDK.
+    private fun installKotlinCrashHook(options: BugseeLaunchOptions?) {
+        if (shouldInstallUnhandledExceptionHook(options)) setBugseeUnhandledExceptionHook()
     }
 
     public actual fun stop() {
@@ -158,10 +157,10 @@ public actual class BugseeInternal {
         relaunch(null as BugseeLaunchOptions?)
     }
 
-    // relaunchWithDictionaryOptions is relaunchWithOptions over +[BugseeOptions optionsFrom:]; the
-    // variant with a started block lets a relaunch install the Kotlin crash hook as launch does.
+    // relaunchWithDictionaryOptions is relaunchWithOptions over +[BugseeOptions optionsFrom:].
     public actual fun relaunch(options: BugseeLaunchOptions?) {
-        BugseeSDK.relaunchWithOptions(nativeOptions(options), onStarted(options))
+        installKotlinCrashHook(options)
+        BugseeSDK.relaunchWithOptions(nativeOptions(options))
     }
 
     // Like launch: a raw map goes through BugseeLaunchOptions.

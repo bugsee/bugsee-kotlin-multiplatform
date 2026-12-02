@@ -37,17 +37,21 @@ private const val MAX_CAUSES = 10
  * The message, then a "Caused by: <cause>" line for each cause, as Kotlin's `stackTraceToString`
  * prints them. An NSException has no cause, and the iOS SDK reports only its name, reason and
  * frames, so the causes go into the reason; the frames stay those of this throwable.
+ *
+ * `message` and `cause` can be overridden and throw. The crash hook builds its report here, so a
+ * failing one is left out rather than losing the report.
  */
 private fun Throwable.reasonWithCauses(): String? {
     val lines = mutableListOf<String>()
-    message?.let { lines += it }
+    runCatching { message }.getOrNull()?.let { lines += it }
 
     val seen = mutableListOf<Throwable>(this)
-    var next = cause
+    var next = runCatching { cause }.getOrNull()
     while (next != null && seen.none { it === next } && seen.size <= MAX_CAUSES) {
-        lines += "Caused by: ${next.describe()}"
-        seen += next
-        next = next.cause
+        val current: Throwable = next
+        lines += "Caused by: ${current.describe()}"
+        seen += current
+        next = runCatching { current.cause }.getOrNull()
     }
 
     return if (lines.isEmpty()) null else lines.joinToString("\n")
