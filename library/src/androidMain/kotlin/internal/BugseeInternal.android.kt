@@ -240,27 +240,26 @@ public actual class BugseeInternal {
     }
 
     // Secure view methods
+    // A fragment goes to the SDK's Object overloads, which take AndroidX fragments only.
     public actual fun addSecureView(view: Any?) {
-        if (view is View) {
-            BugseeSDK.addSecureView(view)
-        } else {
-            Logger.e(
-                TAG,
-                "addSecureView: expected android.view.View on Android, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+        when {
+            view is View -> BugseeSDK.addSecureView(view)
+            view != null && AndroidXFragment.isFragment(view) -> BugseeSDK.addSecureView(view)
+            else -> Logger.e(TAG, unsupportedSecureView("addSecureView", view))
         }
     }
 
     public actual fun removeSecureView(view: Any?) {
-        if (view is View) {
-            BugseeSDK.removeSecureView(view)
-        } else {
-            Logger.e(
-                TAG,
-                "removeSecureView: expected android.view.View on Android, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+        when {
+            view is View -> BugseeSDK.removeSecureView(view)
+            view != null && AndroidXFragment.isFragment(view) -> BugseeSDK.removeSecureView(view)
+            else -> Logger.e(TAG, unsupportedSecureView("removeSecureView", view))
         }
     }
+
+    private fun unsupportedSecureView(method: String, view: Any?): String =
+        "$method: expected android.view.View or androidx.fragment.app.Fragment on Android, " +
+            "got ${view?.let { it::class.simpleName ?: it.javaClass.name } ?: "null"} — ignoring"
 
 
     // Filter and listener methods
@@ -501,6 +500,20 @@ public actual class BugseeInternal {
     public actual fun captureViewHierarchy() {
         BugseeSDK.captureViewHierarchy()
     }
+}
+
+// androidx.fragment is optional for apps, as it is for the Android SDK, so the library does not
+// depend on it and recognizes a fragment by its class.
+private object AndroidXFragment {
+    private val fragmentClass: Class<*>? = try {
+        Class.forName("androidx.fragment.app.Fragment", false, AndroidXFragment::class.java.classLoader)
+    } catch (e: ClassNotFoundException) {
+        null
+    } catch (e: LinkageError) {
+        null
+    }
+
+    fun isFragment(value: Any): Boolean = fragmentClass?.isInstance(value) == true
 }
 
 // The SDK's sanitizer is a stateless singleton that works in any SDK state; it is looked up on each

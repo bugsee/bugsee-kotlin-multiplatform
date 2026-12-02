@@ -123,10 +123,16 @@ public object Bugsee {
     }
 
     // Secure view methods
+    /**
+     * Hides [view] in the recorded video. On Android it is an `android.view.View` or an AndroidX
+     * fragment (`androidx.fragment.app.Fragment`), whose view is hidden; on iOS a `UIView`. Anything
+     * else, including `null`, is ignored, and an error is logged.
+     */
     public fun addSecureView(view: Any?) {
         bugseeInternal.addSecureView(view)
     }
 
+    /** Stops hiding [view], added with [addSecureView]. It takes the same types. */
     public fun removeSecureView(view: Any?) {
         bugseeInternal.removeSecureView(view)
     }
