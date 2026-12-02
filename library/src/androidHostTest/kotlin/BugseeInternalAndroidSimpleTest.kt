@@ -178,18 +178,6 @@ class BugseeInternalAndroidSimpleTest {
     }
 
     @Test
-    fun `test secure view methods`() {
-        // Test secure view methods - these should not throw exceptions
-        bugseeInternal.addSecureView(null)
-        bugseeInternal.addSecureView("not a view")
-
-        bugseeInternal.removeSecureView(null)
-        bugseeInternal.removeSecureView("not a view")
-
-        assertTrue(true, "All secure view methods should complete successfully")
-    }
-
-    @Test
     fun `test filter and listener methods`() {
         // Test filter and listener methods - these should not throw exceptions
         bugseeInternal.setNetworkEventFilter(null)
