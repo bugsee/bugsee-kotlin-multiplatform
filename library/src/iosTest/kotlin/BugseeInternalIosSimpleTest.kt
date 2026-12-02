@@ -215,6 +215,23 @@ class BugseeInternalIosSimpleTest {
         assertTrue(onMain)
     }
 
+    @Test
+    fun `a secure view that is not a UIView is named in the error`() {
+        assertEquals(
+            "addSecureView: expected platform.UIKit.UIView on iOS, got String — ignoring",
+            unsupportedSecureViewMessage("addSecureView", "not a view"),
+        )
+        assertEquals(
+            "removeSecureView: expected platform.UIKit.UIView on iOS, got null — ignoring",
+            unsupportedSecureViewMessage("removeSecureView", null),
+        )
+        // An anonymous class has no simple name; it used to be logged as "null", like a null view.
+        assertEquals(
+            "addSecureView: expected platform.UIKit.UIView on iOS, got (anonymous) — ignoring",
+            unsupportedSecureViewMessage("addSecureView", object {}),
+        )
+    }
+
     private fun runMainLoopUntil(timeoutSeconds: Double = 5.0, done: () -> Boolean) {
         val deadline = NSDate.dateWithTimeIntervalSinceNow(timeoutSeconds)
         while (!done() && deadline.timeIntervalSinceNow > 0) {

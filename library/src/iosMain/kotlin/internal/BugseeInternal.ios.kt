@@ -423,10 +423,7 @@ public actual class BugseeInternal {
         if (view is UIView) {
             BugseeSDK.addSecureView(view)
         } else {
-            Logger.e(
-                "BugseeInternal",
-                "addSecureView: expected platform.UIKit.UIView on iOS, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+            Logger.e("BugseeInternal", unsupportedSecureViewMessage("addSecureView", view))
         }
     }
 
@@ -434,10 +431,7 @@ public actual class BugseeInternal {
         if (view is UIView) {
             BugseeSDK.removeSecureView(view)
         } else {
-            Logger.e(
-                "BugseeInternal",
-                "removeSecureView: expected platform.UIKit.UIView on iOS, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+            Logger.e("BugseeInternal", unsupportedSecureViewMessage("removeSecureView", view))
         }
     }
 
@@ -449,6 +443,11 @@ public actual class BugseeInternal {
 /** The KMP unhandled-exception hook follows [BugseeLaunchOptions.detectAndReportCrash] (default on). */
 internal fun shouldInstallUnhandledExceptionHook(options: BugseeLaunchOptions?): Boolean =
     options?.detectAndReportCrash ?: true
+
+/** The error logged for a secure view that is not a `UIView`; an anonymous class has no simple name. */
+internal fun unsupportedSecureViewMessage(method: String, view: Any?): String =
+    "$method: expected platform.UIKit.UIView on iOS, " +
+        "got ${view?.let { it::class.simpleName ?: "(anonymous)" } ?: "null"} — ignoring"
 
 // The SDK's sanitizer is a stateless singleton that works in any SDK state; it is looked up on each
 // call, as the SDK's own filter example does.
