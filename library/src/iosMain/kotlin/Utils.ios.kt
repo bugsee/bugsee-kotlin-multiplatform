@@ -5,6 +5,7 @@ import com.bugsee.kmp.internal.MAX_ATTACHMENT_BYTES
 import com.bugsee.kmp.internal.fitsAttachmentSizeLimit
 import kotlinx.cinterop.*
 import swiftPMImport.com.bugsee.library.BugseeLifecycleEventType
+import swiftPMImport.com.bugsee.library.BugseeNetworkType as NativeNetworkType
 import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
@@ -39,7 +40,12 @@ internal class BugseeIOSUtils {
             }
         }
 
-        fun convertNetworkEventStage(stage: String): BugseeNetworkEventStage {
+        // The SDK gives a WebSocket event the type BugseeWebSocket and its own event types: open,
+        // send, message, close and error. They are all WebSocket, as on Android; the type tells a
+        // WebSocket error from an HTTP one. The WebView bridge's SSE and WebTransport events have
+        // that type too, and so are WebSocket, as on Android.
+        fun convertNetworkEventStage(stage: String, networkType: NativeNetworkType): BugseeNetworkEventStage {
+            if (networkType == NativeNetworkType.BugseeWebSocket) return BugseeNetworkEventStage.WebSocket
             return when (stage) {
                 "before" -> BugseeNetworkEventStage.Before
                 "complete" -> BugseeNetworkEventStage.Complete

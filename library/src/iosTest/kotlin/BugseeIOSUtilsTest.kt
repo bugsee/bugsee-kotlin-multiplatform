@@ -1,6 +1,8 @@
 package com.bugsee.kmp
 
 import swiftPMImport.com.bugsee.library.BugseeLifecycleEventType
+import swiftPMImport.com.bugsee.library.BugseeNetworkType as NativeNetworkType
+import swiftPMImport.com.bugsee.library.BugseeNetworkEvent as NativeNetworkEvent
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -66,19 +68,47 @@ class BugseeIOSUtilsTest {
 
     @Test
     fun `convertNetworkEventStage - known strings`() {
-        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("before"))
-        assertEquals(BugseeNetworkEventStage.Complete, BugseeIOSUtils.convertNetworkEventStage("complete"))
-        assertEquals(BugseeNetworkEventStage.Cancel, BugseeIOSUtils.convertNetworkEventStage("cancel"))
-        assertEquals(BugseeNetworkEventStage.Errors, BugseeIOSUtils.convertNetworkEventStage("error"))
+        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("before", http))
+        assertEquals(BugseeNetworkEventStage.Complete, BugseeIOSUtils.convertNetworkEventStage("complete", http))
+        assertEquals(BugseeNetworkEventStage.Cancel, BugseeIOSUtils.convertNetworkEventStage("cancel", http))
+        assertEquals(BugseeNetworkEventStage.Errors, BugseeIOSUtils.convertNetworkEventStage("error", http))
     }
 
     @Test
     fun `convertNetworkEventStage - unknown string defaults to Before`() {
-        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("unknown"))
-        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage(""))
-        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("BEFORE"))
-        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("redirect"))
+        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("unknown", http))
+        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("", http))
+        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("BEFORE", http))
+        assertEquals(BugseeNetworkEventStage.Before, BugseeIOSUtils.convertNetworkEventStage("redirect", http))
     }
+
+    // #65: the SDK's WebSocket event types used to map to Before, and a WebSocket error to Errors.
+    @Test
+    fun `convertNetworkEventStage - every WebSocket event is WebSocket`() {
+        for (type in listOf("open", "send", "message", "close", "error")) {
+            assertEquals(
+                BugseeNetworkEventStage.WebSocket,
+                BugseeIOSUtils.convertNetworkEventStage(type, NativeNetworkType.BugseeWebSocket),
+                type
+            )
+        }
+    }
+
+    @Test
+    fun `network event stage follows the native event's network type`() {
+        val socketError = NativeNetworkEvent().apply {
+            type = NativeNetworkType.BugseeWebSocket
+            bugseeNetworkEventType = "error"
+        }
+        val httpError = NativeNetworkEvent().apply {
+            type = NativeNetworkType.BugseeNetwork
+            bugseeNetworkEventType = "error"
+        }
+        assertEquals(BugseeNetworkEventStage.WebSocket, BugseeNetworkEvent(socketError).stage)
+        assertEquals(BugseeNetworkEventStage.Errors, BugseeNetworkEvent(httpError).stage)
+    }
+
+    private val http = NativeNetworkType.BugseeNetwork
 
     // --- convertLifecycleEvent ---
 
