@@ -32,6 +32,8 @@ private val testColors = mapOf(
     "feedbackIncomingBubbleColor" to 0xFFC8E6C9.toInt(),
     "feedbackOutgoingBubbleColor" to 0xFF2E7D32.toInt(),
     "feedbackTitleTextColor" to 0xFF1B5E20.toInt(),
+    // The e-mail screen that Show Feedback opens until the e-mail is given or skipped.
+    "feedbackEmailBackgroundColor" to 0xFFE3F2FD.toInt(),
 )
 
 // Colors that iOS does not have: on iOS they read "not set" before and after Apply test colors.
@@ -56,9 +58,10 @@ private fun hex(value: Int?): String =
     value?.let { "#" + it.toUInt().toString(16).uppercase().padStart(8, '0') } ?: "not set"
 
 /**
- * Device check for appearance colors in the light and the dark system theme: what the getters
- * return for the SDK's own colors, and how the report and feedback screens look with colors set
- * from Kotlin (an ARGB Int is one color for both themes).
+ * Device check for appearance colors in the light and the dark system theme: the getters read
+ * "not set" until a color is set from Kotlin, on both platforms; the report and feedback screens
+ * with colors set from Kotlin (an ARGB Int is one color for both themes); and with the SDK's own
+ * colors, which on iOS can follow the system theme, also after each color is read and written back.
  */
 @Composable
 fun AppearanceScreen(onBackClick: () -> Unit) {
@@ -68,9 +71,9 @@ fun AppearanceScreen(onBackClick: () -> Unit) {
     TestScreenScaffold(title = "Appearance", onBackClick = onBackClick) {
         Text("System theme: ${if (dark) "dark" else "light"}")
         Text(
-            "Switch the system theme, come back and tap Refresh: a color the SDK keeps for both " +
-                "themes reads differently in each. Open the report and feedback screens in both themes, " +
-                "before and after Apply test colors.",
+            "A color reads \"not set\" until it is set from Kotlin. Open the report and feedback " +
+                "screens in both system themes: with the SDK's colors, after Apply test colors, and after " +
+                "Reset and then Write back what reads, which must not fix them to one theme.",
             style = MaterialTheme.typography.bodySmall,
         )
 
@@ -95,6 +98,10 @@ fun AppearanceScreen(onBackClick: () -> Unit) {
         }
         TestButton("Reset test colors (set to null)") {
             colorProperties().forEach { (name, property) -> if (name in testColors) property.set(null) }
+            generation++
+        }
+        TestButton("Write back what reads") {
+            colorProperties().forEach { (_, property) -> property.set(property.get()) }
             generation++
         }
         TestButton("Show Report Dialog") { Bugsee.showReportDialog() }

@@ -6,8 +6,11 @@ package com.bugsee.kmp
  * Colors are ARGB [Int]s (`0xAARRGGBB`). Each property names the platforms it applies to; on the
  * other platform, setting it is ignored (logged once per property) and reading it returns `null`.
  *
- * Reading a property returns the native SDK's current value: on Android `null` until it is set; on
- * iOS the SDK default until it is set, or `null` for the placeholders.
+ * Reading a property returns `null` until it is set, on both platforms, and the native SDK's value
+ * after that. Setting `null` goes back to the native SDK's default, which on iOS often follows
+ * light and dark mode. On iOS a color counts as set once it is set through this class: one the app
+ * sets only on the SDK's `BugseeTheme` reads `null` here. The read-only iOS colors
+ * ([mainBugseeColor] and the others) return the SDK's colors.
  *
  * The feedback properties take effect only in apps that use the `bugsee-kotlin-multiplatform-feedback`
  * artifact, which brings the feedback screens.
