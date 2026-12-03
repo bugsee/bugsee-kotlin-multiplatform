@@ -28,13 +28,19 @@ public expect class BugseeInternal() {
 
     public fun launch(apiKey: String, options: BugseeLaunchOptions?)
 
+    public fun launch(apiKey: String, options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit)
+
     public fun stop()
+
+    public fun stop(onStopped: () -> Unit)
 
     public fun relaunch()
 
     public fun relaunch(options: BugseeLaunchOptions?)
 
     public fun relaunch(options: Map<String, Any>?)
+
+    public fun relaunch(options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit)
 
     // Logging methods
     public fun log(message: String)

@@ -10,3 +10,15 @@ internal fun describeThrowable(error: Throwable): String =
     } catch (ignored: Throwable) {
         error::class.simpleName ?: "Throwable"
     }
+
+/**
+ * Runs an app's completion callback of [call] (`launch`, `stop`, `relaunch`). A throwable it throws
+ * is logged: it must not reach the native SDK, and on iOS it would terminate the app there.
+ */
+internal inline fun runAppCompletion(call: String, block: () -> Unit) {
+    try {
+        block()
+    } catch (e: Throwable) {
+        Logger.e("Bugsee", "$call: the completion callback threw", e)
+    }
+}

@@ -14,6 +14,9 @@ public object Bugsee {
      * calling thread until that part is done. If the main thread waits for the calling thread at
      * that moment, the app hangs, for example when the main thread runs
      * `runBlocking { withContext(Dispatchers.Default) { Bugsee.launch(token) } }`.
+     *
+     * The launch is asynchronous, and a launch made while a stop is in progress does not happen: see
+     * the overload with `onComplete`.
      */
     public fun launch(apiKey: String) {
         bugseeInternal.launch(apiKey)
@@ -38,20 +41,87 @@ public object Bugsee {
         bugseeInternal.launch(apiKey, options)
     }
 
+    /**
+     * Launches Bugsee with the app token [apiKey] and the launch [options], and calls [onComplete]
+     * once, with whether the SDK accepted the launch.
+     *
+     * The launch is asynchronous. `true` means accepted, not that capture is up: the
+     * [BugseeLifecycleEvent.Launched] event (see [setLifecycleEventsListener]) tells that. A launch
+     * while Bugsee is launched or launching is `true` too; the running session goes on, and [options]
+     * are ignored. `false` means the launch did not happen, for example the token is empty, Bugsee is
+     * stopping, the launch failed, or a [stop] cancelled it.
+     *
+     * On iOS a launch made before the app is active, as in
+     * `application(_:didFinishLaunchingWithOptions:)`, waits until the app becomes active and is
+     * `true` at once; what happens to it later does not reach [onComplete]. Another launch before
+     * then replaces its options.
+     *
+     * To launch again after [stop], launch from its `onStopped`. A launch made while a stop is
+     * running is refused. On iOS `stop()` starts later, on the main thread, so a launch made right
+     * after it can still find Bugsee launched: it is `true`, and the stop then runs.
+     *
+     * When the launch is refused or needs no start (Bugsee is already launched, or on iOS the launch
+     * waits for the app), [onComplete] runs on the calling thread before this call returns.
+     * Otherwise it runs later: on iOS on the main thread, on Android on the calling thread's Looper (a
+     * thread of the SDK when the calling thread has none). Do not block the main thread waiting for
+     * it, which hangs, and do not block in it: on Android it can run while the SDK holds its
+     * lifecycle lock. A throwable it throws is logged.
+     *
+     * On iOS, call it on the main thread, for the reason given on `launch(apiKey)`.
+     */
+    public fun launch(apiKey: String, options: BugseeLaunchOptions?, onComplete: (launched: Boolean) -> Unit) {
+        bugseeInternal.launch(apiKey, options, onComplete)
+    }
+
+    /** Stops Bugsee. The stop is asynchronous: see the overload with `onStopped`. */
     public fun stop() {
         bugseeInternal.stop()
     }
 
+    /**
+     * Stops Bugsee and calls [onStopped] once the stop has completed. To launch again, launch from
+     * [onStopped].
+     *
+     * On iOS [onStopped] runs later on the main thread, also when Bugsee is already stopped. On
+     * Android it runs on the calling thread before this call returns when Bugsee is already
+     * stopped, and otherwise on another thread when the stop completes. Do not block the main thread
+     * waiting for it, and do not block in it. A throwable it throws is logged.
+     */
+    public fun stop(onStopped: () -> Unit) {
+        bugseeInternal.stop(onStopped)
+    }
+
+    /** Relaunches Bugsee with the default options. Asynchronous: see the overload with `onComplete`. */
     public fun relaunch() {
         bugseeInternal.relaunch()
     }
 
+    /** Relaunches Bugsee with [options]. Asynchronous: see the overload with `onComplete`. */
     public fun relaunch(options: BugseeLaunchOptions?) {
         bugseeInternal.relaunch(options)
     }
 
+    /** Relaunches Bugsee with [options]. Asynchronous: see the overload with `onComplete`. */
     public fun relaunch(options: Map<String, Any>?) {
         bugseeInternal.relaunch(options)
+    }
+
+    /**
+     * Relaunches Bugsee with [options], `null` for the defaults, and calls [onComplete] once, with
+     * whether it relaunched.
+     *
+     * `false` means the relaunch did not happen, for example Bugsee is not launched, is still
+     * launching or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
+     * another one is in progress joins it: [onComplete] gets that relaunch's result, and [options]
+     * are ignored.
+     *
+     * When the relaunch is refused, [onComplete] runs on the calling thread before this call
+     * returns. Otherwise it runs later: on iOS on the main thread, on Android on another thread. Do
+     * not block the main thread waiting for it, and do not block in it. A throwable it throws is
+     * logged.
+     */
+    public fun relaunch(options: BugseeLaunchOptions?, onComplete: (relaunched: Boolean) -> Unit) {
+        bugseeInternal.relaunch(options, onComplete)
     }
 
     // Logging methods

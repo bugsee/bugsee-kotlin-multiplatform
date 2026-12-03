@@ -59,26 +59,40 @@ public actual class BugseeInternal {
     }
 
     public actual fun launch(apiKey: String, options: BugseeLaunchOptions?) {
+        launchWithCompletion(apiKey, options, null)
+    }
+
+    public actual fun launch(apiKey: String, options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        launchWithCompletion(apiKey, options, onComplete)
+    }
+
+    private fun launchWithCompletion(apiKey: String, options: BugseeLaunchOptions?, onComplete: ((Boolean) -> Unit)?) {
         val map = BugseeAndroidUtils.toSerializableMap(options?.toMap(), "launch")
         val context = applicationContext
-        if (context != null) {
+        if (context != null && onComplete == null) {
             BugseeSDK.launch(context, apiKey, map)
             return
         }
 
-        // BugseeContextProvider runs in the app's main process only, and an app can remove it. The
-        // SDK then finds the context itself, as for launch(apiKey): from its own init provider, or
-        // through reflection in another process (BugseeInternal.java:237-245). A launch it refuses for
-        // want of a context is logged at info level only (:242-243), so a failure is a warning here.
-        BugseeSDK.launch(null, apiKey, map, Callback1 { launched ->
-            if (launched != true) {
+        // Without a context: BugseeContextProvider runs in the app's main process only, and an app
+        // can remove it. The SDK then finds the context itself, as for launch(apiKey): from its own
+        // init provider, or through reflection in another process (BugseeInternal.java:238-246). A
+        // launch it refuses for want of a context is logged at info level only (:243-244), so a
+        // failure is a warning here.
+        BugseeSDK.launch(context, apiKey, map, Callback1 { launched ->
+            if (context == null && launched != true) {
                 Logger.w(TAG, LAUNCH_WITHOUT_CONTEXT_FAILED)
             }
+            if (onComplete != null) runAppCompletion("launch") { onComplete(launched == true) }
         })
     }
 
     public actual fun stop() {
         BugseeSDK.stop()
+    }
+
+    public actual fun stop(onStopped: () -> Unit) {
+        BugseeSDK.stop(Runnable { runAppCompletion("stop") { onStopped() } })
     }
 
     public actual fun relaunch() {
@@ -92,6 +106,13 @@ public actual class BugseeInternal {
     // Like launch: a raw map goes through BugseeLaunchOptions.
     public actual fun relaunch(options: Map<String, Any>?) {
         relaunch(options?.let { BugseeLaunchOptions(it) })
+    }
+
+    public actual fun relaunch(options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        BugseeSDK.relaunch(
+            BugseeAndroidUtils.toSerializableMap(options?.toMap(), "relaunch"),
+            Callback1 { relaunched -> runAppCompletion("relaunch") { onComplete(relaunched == true) } },
+        )
     }
 
 
