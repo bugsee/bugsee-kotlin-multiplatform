@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
  * They do not drive the native SDK into a state where filters/providers are
  * actually invoked (which would require a real launch + traffic). The deep
  * behavioral test for the log filter fix lives in
- * `BugseeDelegateWrapperLogFilterTest`.
+ * `LogFilterIosTest`.
  */
 class BugseeInternalIosSimpleTest {
 

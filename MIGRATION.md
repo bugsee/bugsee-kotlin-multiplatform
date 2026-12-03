@@ -135,8 +135,17 @@
 - `logException(ex, options)` uses only `exceptionDomain` and `rules.skipFrames` on iOS, as on
   Android. `labels`, `includeVideo = false` and custom merging rules are ignored.
 - The Kotlin bindings of the native SDK moved from the package `cocoapods.Bugsee` to
-  `swiftPMImport.com.bugsee.library`, and `com.bugsee.kmp.internal.ExceptionLoggingOptions` is
-  removed. This matters only for code that calls the native SDK directly.
+  `swiftPMImport.com.bugsee.library`, and `com.bugsee.kmp.internal.ExceptionLoggingOptions` and the
+  iOS `BugseeInternal.logFilterHandler` are removed. This matters only for code that calls the
+  native SDK directly.
+- The log filter set with `setLogFilter` is given to the SDK as a block
+  (`+[Bugsee setLogEventFilter:]`) only while one is set; 0.1.x implemented the delegate's
+  `bugseeFilterLog:` at all times. This matters only for code that calls the native SDK directly:
+  - the SDK has one log filter block, so `setLogFilter` replaces one your app set with
+    `setLogEventFilter:`, `setLogFilter(null)` removes it, and a later `setLogEventFilter:` replaces
+    the KMP filter;
+  - while the KMP filter is set, the SDK does not call a `bugseeFilterLog:` of your own delegate,
+    because the block takes precedence over it.
 
 ## Attribute, trace and event values
 
