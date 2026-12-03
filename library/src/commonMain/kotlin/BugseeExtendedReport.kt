@@ -99,7 +99,7 @@ public expect class BugseeExtendedReport {
      * - [BugseeAttachment.data] is written to a file.
      * - A `content://`, `file://` or `file:///android_asset/` path is read into memory, then
      *   written to a file.
-     * - Any other path is copied as a file.
+     * - An absolute path is copied as a file.
      *
      * The callbacks of [Bugsee.createReport] run on the main thread there, so do not add a large
      * attachment on that thread.

@@ -7,6 +7,7 @@ import android.net.Uri
 import com.bugsee.kmp.internal.Logger
 import com.bugsee.kmp.internal.MAX_ATTACHMENT_BYTES
 import com.bugsee.kmp.internal.fitsAttachmentSizeLimit
+import com.bugsee.kmp.internal.unsupportedAttachmentPath
 import com.bugsee.library.contracts.exchange.NetworkEvent
 import com.bugsee.library.contracts.lifecycle.LifecycleEvents
 import com.bugsee.library.contracts.options.IssueSeverity
@@ -121,7 +122,8 @@ internal class BugseeAndroidUtils {
 
         /**
          * Adds [attachment] to the native [report]. `file:///android_asset/`, `content://` and
-         * `file://` URIs are read into memory first; plain paths are copied by the native SDK.
+         * `file://` URIs are read into memory first; absolute paths are copied by the native SDK. Any
+         * other path is not added, with an error.
          *
          * An attachment over [MAX_ATTACHMENT_BYTES] is not added, with a warning. The size of a URI
          * or an asset is read before its content when it is known, and its content is never read
@@ -141,6 +143,11 @@ internal class BugseeAndroidUtils {
             val filePath = attachment.filePath.orEmpty()
             val isAsset = filePath.startsWith(ASSET_URI_PREFIX)
             val isUri = !isAsset && (filePath.startsWith("content://") || filePath.startsWith("file://"))
+            if (!isAsset && !isUri && !filePath.startsWith("/")) {
+                // A relative path would be read from the process's working directory, "/".
+                Logger.e(TAG, unsupportedAttachmentPath(name, filePath))
+                return
+            }
             val added = if (isAsset || isUri) {
                 // Read through the context; as a file path the SDK would reject it with no hint why.
                 val context = applicationContext
