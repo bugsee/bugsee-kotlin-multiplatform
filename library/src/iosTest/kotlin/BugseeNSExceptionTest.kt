@@ -59,8 +59,12 @@ class BugseeNSExceptionTest {
         val throwable = RuntimeException("Outer", IllegalStateException("Inner"))
         val exception = BugseeNSException(throwable)
 
-        assertEquals(throwable.getStackTrace().toList(), exception.callStackSymbols)
-        assertEquals(exception.callStackSymbols.size, exception.callStackReturnAddresses.size)
+        // The throwable's frames without its constructors (#71), so they start in this test.
+        val symbols = exception.callStackSymbols()
+        val first = symbols.first() as String
+        assertEquals(throwable.getStackTrace().toList().takeLast(symbols.size), symbols)
+        assertTrue("BugseeNSExceptionTest#the frames stay those of the throwable" in first, first)
+        assertEquals(symbols.size, exception.callStackReturnAddresses().size)
     }
 
     @Test
