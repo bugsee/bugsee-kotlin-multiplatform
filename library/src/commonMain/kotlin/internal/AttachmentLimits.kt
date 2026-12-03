@@ -17,3 +17,11 @@ internal fun fitsAttachmentSizeLimit(tag: String, name: String, size: Long): Boo
     Logger.w(tag, "attachment '$name' is $size bytes, over the limit of $MAX_ATTACHMENT_BYTES bytes, so it is not added")
     return false
 }
+
+/**
+ * The error logged for an attachment whose path is neither absolute nor a URI the platform reads:
+ * a relative path is not resolved on either platform, so the same code attaches the same files.
+ */
+internal fun unsupportedAttachmentPath(name: String, filePath: String): String =
+    "attachment '$name': '$filePath' is not an absolute path or a supported URI, so it is not added; " +
+        "pass an absolute path or a file:// URI (a relative path is not resolved)"

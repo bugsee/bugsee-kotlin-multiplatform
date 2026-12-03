@@ -209,6 +209,12 @@ A report holds at most 5 attachments of at most 3 MB each on both platforms; the
 The attachments of `setReportAttachmentsProvider` and `BugseeExtendedReport.addAttachment` count
 together. An attachment over 3 MB is not added, and a warning is logged.
 
+A file attachment (`BugseeAttachment.create(name, filePath)`) takes an absolute path or a `file://`
+URI; on Android also a `content://` URI or `file:///android_asset/<path>`. For a file packaged with
+the app, Compose Resources' `Res.getUri()` returns one of these on both platforms. A relative path
+is not added on either platform, and an error is logged. 0.1.x read a relative path from the app
+bundle on iOS and passed it to the Android SDK as it was.
+
 ## Extended reports
 
 The SDKs 7 create no report while Bugsee is not launched (iOS SDK 7 also while it is launching),
