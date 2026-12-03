@@ -60,8 +60,8 @@ internal sealed class BugseeOptionType {
 
 /**
  * This number as an Int, or `null` when it is NaN, infinite or outside the Int range. A fraction is
- * dropped. The Android SDK's option parser does the same for a Long, a Float and a Double, and
- * converts other numbers unchecked.
+ * dropped after the range check, so `Int.MAX_VALUE + 0.5` is rejected. The Android SDK's option
+ * parser does the same for a Long, a Float and a Double, and converts other numbers unchecked.
  */
 internal fun Number.toIntInRangeOrNull(): Int? = when (this) {
     is Byte, is Short, is Int -> toInt()
@@ -75,7 +75,11 @@ internal fun Number.toWholeIntOrNull(): Int? = toIntInRangeOrNull()?.takeIf { it
 /**
  * This number as a Float, or `null` when it is NaN, infinite or outside the Float range, as the
  * Android SDK's option parser does for a Double. Both SDKs take a Float NaN as it is, and a NaN
- * performance sample rate never samples.
+ * performance sample rate never samples. A number other than 0 that would become 0 as a Float, such
+ * as `1e-50`, is `null` too, whereas the Android SDK's parser makes it 0.
  */
-internal fun Number.toFiniteFloatOrNull(): Float? =
-    toDouble().let { if (it.isFinite() && it >= -Float.MAX_VALUE && it <= Float.MAX_VALUE) it.toFloat() else null }
+internal fun Number.toFiniteFloatOrNull(): Float? {
+    val value = toDouble()
+    if (!value.isFinite() || value < -Float.MAX_VALUE || value > Float.MAX_VALUE) return null
+    return value.toFloat().takeIf { it != 0f || value == 0.0 }
+}

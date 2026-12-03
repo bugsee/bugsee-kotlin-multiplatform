@@ -298,8 +298,8 @@ iOS 7.1.0) and follows the Android SDK 7 naming.
   that does not fit, or an enum value the platform does not support (`BugseeFrameRate.Raw` on iOS),
   is ignored with an error in the log, and the option keeps its previous value. A number does not
   fit an Int option when it is NaN, infinite or outside the Int range, an enum option unless it is
-  a whole number in the Int range, or a Float option when it is NaN, infinite or outside the Float
-  range.
+  a whole number in the Int range, or a Float option when it is NaN, infinite, outside the Float
+  range, or not 0 but so close to 0 that it would become 0 as a Float.
 - The `Map` overloads of `launch` and `relaunch` go through `BugseeLaunchOptions` on both platforms,
   so they also get the defaults and the type checks.
 - **The keys of 0.1.x and SDK 6 are no longer read.** In 0.1.x the `BugseeLaunchOptions(Map)`

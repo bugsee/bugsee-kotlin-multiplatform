@@ -311,8 +311,17 @@ class BugseeLaunchOptionsTest {
     }
 
     @Test
-    fun `a Float option rejects NaN or infinity or a number outside the Float range`() {
-        listOf<Number>(Float.NaN, Double.NaN, Float.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, 1e39, -1e39).forEach { value ->
+    fun `a Float option rejects NaN or infinity or a number outside the Float range or too close to 0`() {
+        listOf<Number>(
+            Float.NaN,
+            Double.NaN,
+            Float.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            1e39,
+            -1e39,
+            1e-50,
+            -1e-50,
+        ).forEach { value ->
             val options = BugseeLaunchOptions()
             options.performanceSampleRate = 0.5f
             options.setCustomOption(BugseeOptions.PerformanceSampleRate, value)
@@ -323,13 +332,16 @@ class BugseeLaunchOptionsTest {
     }
 
     @Test
-    fun `a Float option accepts the ends of the Float range and zero`() {
+    fun `a Float option accepts the ends of the Float range and zero and the smallest Float`() {
         fun sampleRate(value: Number) = BugseeLaunchOptions(mapOf(BugseeOptions.PerformanceSampleRate to value)).performanceSampleRate
 
         assertEquals(Float.MAX_VALUE, sampleRate(Float.MAX_VALUE.toDouble()))
         assertEquals(-Float.MAX_VALUE, sampleRate(-Float.MAX_VALUE.toDouble()))
         assertEquals(0f, sampleRate(0f))
         assertTrue(sampleRate(-0.0) == 0f) // -0.0f: equals() tells it from 0f
+        assertEquals(Float.MIN_VALUE, sampleRate(Float.MIN_VALUE.toDouble()))
+        assertEquals(-Float.MIN_VALUE, sampleRate(-Float.MIN_VALUE.toDouble()))
+        assertEquals(Float.MIN_VALUE, sampleRate(1e-45)) // below Float.MIN_VALUE, rounds up to it
         assertEquals(0.5f, sampleRate(0.5))
     }
 
