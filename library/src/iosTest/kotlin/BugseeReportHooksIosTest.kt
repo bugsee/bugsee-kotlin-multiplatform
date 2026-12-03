@@ -24,7 +24,6 @@ class BugseeReportHooksIosTest {
         assertFalse(delegate.respondsToSelector(NSSelectorFromString("bugseeAddFieldsBeforeReportCreatedWith:")))
         assertFalse(delegate.respondsToSelector(NSSelectorFromString("bugseeCheckFieldsAfterReportCreated:")))
         assertFalse(delegate.respondsToSelector(NSSelectorFromString("bugseeAttachmentsForReport:")))
-        assertTrue(delegate.respondsToSelector(NSSelectorFromString("bugseeFilterLog:completionHandler:")))
         assertTrue(delegate.respondsToSelector(NSSelectorFromString("bugseeLifecycleEvent:")))
     }
 

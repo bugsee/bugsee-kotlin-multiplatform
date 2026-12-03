@@ -1,5 +1,6 @@
 package com.bugsee.kmp.internal
 
+import swiftPMImport.com.bugsee.library.BugseeLogEventFilterBlock
 import swiftPMImport.com.bugsee.library.BugseeOptions
 import swiftPMImport.com.bugsee.library.BugseeReportHandlerProtocol
 import swiftPMImport.com.bugsee.library.BugseeTheme
@@ -41,11 +42,24 @@ public typealias LogLevel = swiftPMImport.com.bugsee.library.BugseeLogLevel
 private const val TAG = "BugseeInternal"
 
 /**
- * The log filter that is set, with the reporter of its failures: each filter reports its first
- * failure once. They are replaced in one assignment, so the SDK thread that runs the filter while
- * `setLogFilter` replaces it gets a filter with its own reporter.
+ * The decision the log filter gives the SDK for [nativeEvent]: the event the filter returns,
+ * changed in place or not, or `null` to drop the line. A filter that throws drops the line, as the
+ * SDK does, and reports its first failure through [failures].
  */
-internal class LogFilterState(val filter: BugseeLogFilter, val failures: FilterFailureReporter)
+internal fun logFilterDecision(
+    filter: BugseeLogFilter,
+    failures: FilterFailureReporter,
+    nativeEvent: swiftPMImport.com.bugsee.library.BugseeLogEvent,
+): swiftPMImport.com.bugsee.library.BugseeLogEvent? =
+    // Throwable: a Kotlin throwable that leaves the block terminates the app.
+    try {
+        filter.invoke(com.bugsee.kmp.BugseeLogEvent(nativeEvent))?.impl
+    } catch (e: Throwable) {
+        // Not to the console: this runs on the thread that captured the line, which can be the SDK
+        // thread that reads stderr (see FilterFailureReporter).
+        failures.onFailure(e)
+        null
+    }
 
 /**
  * The decision the network filter gives the SDK for [nativeEvent]: the event the filter returns,
@@ -79,13 +93,10 @@ private inline fun <T> NSLock.withLock(block: () -> T): T {
 public actual class BugseeInternal {
     // Where a failure of the log or network filter is reported (replaced in tests).
     internal var reportFilterFailureTo: (String) -> Unit = ::reportFilterFailure
-    internal var logFilterState: LogFilterState? = null
 
-    public var logFilterHandler: BugseeLogFilter?
-        get() = logFilterState?.filter
-        set(value) {
-            logFilterState = value?.let { LogFilterState(it, FilterFailureReporter(SdkFilter.Log, reportFilterFailureTo)) }
-        }
+    // Installs the SDK's log filter block, or removes it with null (replaced in tests).
+    internal var installLogFilter: (BugseeLogEventFilterBlock) -> Unit = { BugseeSDK.setLogEventFilter(it) }
+
     public var lifecycleEventHandler: BugseeLifecycleEventListener? = null
 
     // The report fields filters and the attachments provider run on the SDK's report handler,
@@ -335,8 +346,30 @@ public actual class BugseeInternal {
 
     public actual val defaultNetworkSanitizer: BugseeNetworkSanitizer = DefaultNetworkSanitizer
 
+    // The SDK sends a console line through a log filter only while one is set, so the block is
+    // installed only while a filter is set: without one, lines skip the filter path (a decision with
+    // a deadline per line, and a call into Kotlin on the thread that reads stdout and stderr). The
+    // SDK has one log filter slot: this replaces a block the app set with +setLogEventFilter:, and
+    // null removes it.
     public actual fun setLogFilter(filter: BugseeLogFilter?) {
-        logFilterHandler = filter
+        installLogFilter(filter?.let { logFilterBlock(it) })
+    }
+
+    /**
+     * The block given to the SDK as the log filter: [filter]'s decision (see [logFilterDecision]),
+     * with a reporter of this filter's own failures.
+     */
+    internal fun logFilterBlock(filter: BugseeLogFilter): BugseeLogEventFilterBlock {
+        val failures = FilterFailureReporter(SdkFilter.Log, reportFilterFailureTo)
+        return { nativeEvent, completionHandler ->
+            val decision = nativeEvent?.let { logFilterDecision(filter, failures, it) }
+            try {
+                completionHandler?.invoke(decision)
+            } catch (ignored: Throwable) {
+                // The SDK's callback, not the app's filter, so it is not reported as a filter failure.
+                // Kept from crossing the Obj-C boundary, and not logged to the console from this thread.
+            }
+        }
     }
 
     public actual fun setLifecycleEventsListener(listener: BugseeLifecycleEventListener?) {

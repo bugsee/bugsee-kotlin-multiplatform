@@ -80,7 +80,7 @@ The library's core abstraction. Common code defines `expect` classes/declaration
 
 ### iOS-Specific
 
-- `BugseeDelegateWrapper` implements `BugseeDelegateProtocol` for native callbacks (filters, listeners, providers). Uses weak references to prevent retain cycles.
+- `BugseeDelegateWrapper` implements `BugseeDelegateProtocol` for the lifecycle events listener only. Uses weak references to prevent retain cycles. The log and network filters are blocks given to `+setLogEventFilter:` / `+setNetworkEventFilter:` while one is set: a delegate that implements `bugseeFilterLog:` makes the SDK send every console line through it. The report fields filters and the attachments provider run on `BugseeReportHandlerWrapper`, the SDK's report handler.
 - `BugseeWrapperAdapter` implements the SPI protocol `BugseeWrapperProtocol` (`Bugsee.SPI`, in the cinterop as `swiftPMImport.com.bugsee.library`) and is registered with `+[Bugsee setWrapper:]` when `BugseeInternal` is created, before launch. It gives the SDK the wrapper metadata (`BugseeWrapperInfo`: type `kmp`, version, build, `context.runtime`), which the SDK reports as `sdk.wrapper`. Android has the same adapter (`androidMain`, implementing `com.bugsee.library.contracts.internal.BugseeWrapper`, registered with `Bugsee.setWrapper`), so every session carries it whatever launch or relaunch started it; neither platform sends a wrapper launch option (`$$WRAPPER`, `wrapper_info`), and apps cannot set one.
 - `nsexception/` package handles `NSException` ↔ Kotlin exception bridging.
 - Color values are ARGB `Int` in common code, converted to/from `UIColor` on iOS.
