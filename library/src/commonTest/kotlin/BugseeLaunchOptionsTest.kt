@@ -274,6 +274,127 @@ class BugseeLaunchOptionsTest {
         }
     }
 
+    // --- number ranges ---
+
+    @Test
+    fun `an Int option rejects a number outside the Int range or not finite`() {
+        listOf<Number>(
+            3_000_000_000L,
+            -3_000_000_000L,
+            Int.MAX_VALUE.toLong() + 1,
+            Int.MIN_VALUE.toLong() - 1,
+            3e9,
+            Int.MAX_VALUE + 0.5,
+            Double.NaN,
+            Double.POSITIVE_INFINITY,
+            Float.NEGATIVE_INFINITY,
+        ).forEach { value ->
+            val options = BugseeLaunchOptions()
+            options.duration = 30
+            options.setCustomOption(BugseeOptions.Duration, value)
+
+            assertEquals(30, options.duration, "after $value")
+            assertEquals(30, options.toMap()[BugseeOptions.Duration], "sent after $value")
+        }
+    }
+
+    @Test
+    fun `an Int option accepts the ends of the Int range and drops a fraction`() {
+        fun duration(value: Number) = BugseeLaunchOptions(mapOf(BugseeOptions.Duration to value)).duration
+
+        assertEquals(Int.MAX_VALUE, duration(Int.MAX_VALUE.toLong()))
+        assertEquals(Int.MIN_VALUE, duration(Int.MIN_VALUE.toLong()))
+        assertEquals(Int.MAX_VALUE, duration(Int.MAX_VALUE.toDouble()))
+        assertEquals(Int.MIN_VALUE, duration(Int.MIN_VALUE.toDouble()))
+        assertEquals(45, duration(45.9))
+        assertEquals(-45, duration(-45.9))
+    }
+
+    @Test
+    fun `a Float option rejects NaN or infinity or a number outside the Float range or too close to 0`() {
+        listOf<Number>(
+            Float.NaN,
+            Double.NaN,
+            Float.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY,
+            1e39,
+            -1e39,
+            1e-50,
+            -1e-50,
+        ).forEach { value ->
+            val options = BugseeLaunchOptions()
+            options.performanceSampleRate = 0.5f
+            options.setCustomOption(BugseeOptions.PerformanceSampleRate, value)
+
+            assertEquals(0.5f, options.performanceSampleRate, "after $value")
+            assertEquals(0.5f, options.toMap()[BugseeOptions.PerformanceSampleRate], "sent after $value")
+        }
+    }
+
+    @Test
+    fun `a Float option accepts the ends of the Float range and zero and the smallest Float`() {
+        fun sampleRate(value: Number) = BugseeLaunchOptions(mapOf(BugseeOptions.PerformanceSampleRate to value)).performanceSampleRate
+
+        assertEquals(Float.MAX_VALUE, sampleRate(Float.MAX_VALUE.toDouble()))
+        assertEquals(-Float.MAX_VALUE, sampleRate(-Float.MAX_VALUE.toDouble()))
+        assertEquals(0f, sampleRate(0f))
+        assertTrue(sampleRate(-0.0) == 0f) // -0.0f: equals() tells it from 0f
+        assertEquals(Float.MIN_VALUE, sampleRate(Float.MIN_VALUE.toDouble()))
+        assertEquals(-Float.MIN_VALUE, sampleRate(-Float.MIN_VALUE.toDouble()))
+        assertEquals(Float.MIN_VALUE, sampleRate(1e-45)) // below Float.MIN_VALUE, rounds up to it
+        assertEquals(0.5f, sampleRate(0.5))
+    }
+
+    @Test
+    fun `the Float property rejects NaN`() {
+        val options = BugseeLaunchOptions()
+        options.performanceSampleRate = Float.NaN
+
+        assertEquals(0.01f, options.performanceSampleRate)
+    }
+
+    @Test
+    fun `an enum option rejects a number outside the Int range`() {
+        // 4_294_967_297 wrapped to 1, BugseeFrameRate.Low.
+        val options = BugseeLaunchOptions(mapOf(BugseeOptions.CaptureVideoFrameRate to 4_294_967_297L))
+
+        assertEquals(BugseeFrameRate.High, options.captureVideoFrameRate)
+    }
+
+    @Test
+    fun `an enum option rejects a number that is not whole`() {
+        // Each of them became 0, BugseeVideoQuality.Default; 1.5 became 1, Medium.
+        listOf<Number>(Double.NaN, 0.7, -0.5, 1.5).forEach { value ->
+            val options = BugseeLaunchOptions()
+            options.captureVideoQuality = BugseeVideoQuality.High
+            options.setCustomOption(BugseeOptions.CaptureVideoQuality, value)
+
+            assertEquals(BugseeVideoQuality.High, options.captureVideoQuality, "after $value")
+        }
+    }
+
+    @Test
+    fun `an enum option accepts a whole number of any type`() {
+        listOf<Number>(1, 1L, 1.0, 1.0f).forEach { value ->
+            val options = BugseeLaunchOptions(mapOf(BugseeOptions.CaptureVideoQuality to value))
+
+            assertEquals(BugseeVideoQuality.Medium, options.captureVideoQuality, "after $value")
+        }
+    }
+
+    @Test
+    fun `a rejected number is logged`() {
+        val errors = mutableListOf<String>()
+        val store = BugseeLaunchOptionsStore(logError = { errors += it })
+
+        store.put(BugseeOptions.Duration, 3_000_000_000L)
+
+        assertEquals(
+            "Ignoring launch option ${BugseeOptions.Duration}: Long value '3000000000' does not fit the option on this platform",
+            errors.single(),
+        )
+    }
+
     // --- enum values ---
 
     @Test

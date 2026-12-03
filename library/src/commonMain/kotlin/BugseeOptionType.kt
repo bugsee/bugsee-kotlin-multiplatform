@@ -16,11 +16,11 @@ internal sealed class BugseeOptionType {
     }
 
     object IntType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toInt()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toIntInRangeOrNull()
     }
 
     object FloatType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toFloat()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toFiniteFloatOrNull()
     }
 
     object StringType : BugseeOptionType() {
@@ -45,7 +45,7 @@ internal sealed class BugseeOptionType {
             val entry = when (value) {
                 is Enum<*> -> value.takeIf { it in names.values }
                 is String -> names[value.lowercase()]
-                is Number -> values[value.toInt()]
+                is Number -> value.toWholeIntOrNull()?.let { values[it] }
                 else -> null
             } ?: return null
 
@@ -56,4 +56,30 @@ internal sealed class BugseeOptionType {
         override fun toNative(value: Any, isAndroid: Boolean): Any =
             (if (isAndroid) android else ios)?.get(value) ?: (value as Enum<*>).name
     }
+}
+
+/**
+ * This number as an Int, or `null` when it is NaN, infinite or outside the Int range. A fraction is
+ * dropped after the range check, so `Int.MAX_VALUE + 0.5` is rejected. The Android SDK's option
+ * parser does the same for a Long, a Float and a Double, and converts other numbers unchecked.
+ */
+internal fun Number.toIntInRangeOrNull(): Int? = when (this) {
+    is Byte, is Short, is Int -> toInt()
+    is Long -> if (this >= Int.MIN_VALUE && this <= Int.MAX_VALUE) toInt() else null
+    else -> toDouble().let { if (it.isFinite() && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE) it.toInt() else null }
+}
+
+/** This number as an Int when it is a whole number in the Int range, else `null`: an enum's native value. */
+internal fun Number.toWholeIntOrNull(): Int? = toIntInRangeOrNull()?.takeIf { it.toDouble() == toDouble() }
+
+/**
+ * This number as a Float, or `null` when it is NaN, infinite or outside the Float range, as the
+ * Android SDK's option parser does for a Double. Both SDKs take a Float NaN as it is, and a NaN
+ * performance sample rate never samples. A number other than 0 that would become 0 as a Float, such
+ * as `1e-50`, is `null` too, whereas the Android SDK's parser makes it 0.
+ */
+internal fun Number.toFiniteFloatOrNull(): Float? {
+    val value = toDouble()
+    if (!value.isFinite() || value < -Float.MAX_VALUE || value > Float.MAX_VALUE) return null
+    return value.toFloat().takeIf { it != 0f || value == 0.0 }
 }

@@ -293,10 +293,13 @@ iOS 7.1.0) and follows the Android SDK 7 naming.
 - Options of the other platform can be set but are not sent; each property's KDoc names its
   platforms and, for Android extension options, the required module.
 - Values are checked against the option type when set: numbers are converted between Int and
-  Float, and enum options also accept the native Int value or a native constant name of either SDK
-  (`1`, `"Low"`, `"DEEP_DEBUG_ONLY"`). A value that does not fit, or an enum value the platform does
-  not support (`BugseeFrameRate.Raw` on iOS), is ignored with an error in the log, and the option
-  keeps its previous value.
+  Float (a fraction is dropped, as the Android SDK does), and enum options also accept the native
+  Int value or a native constant name of either SDK (`1`, `"Low"`, `"DEEP_DEBUG_ONLY"`). A value
+  that does not fit, or an enum value the platform does not support (`BugseeFrameRate.Raw` on iOS),
+  is ignored with an error in the log, and the option keeps its previous value. A number does not
+  fit an Int option when it is NaN, infinite or outside the Int range, an enum option unless it is
+  a whole number in the Int range, or a Float option when it is NaN, infinite, outside the Float
+  range, or not 0 but so close to 0 that it would become 0 as a Float.
 - The `Map` overloads of `launch` and `relaunch` go through `BugseeLaunchOptions` on both platforms,
   so they also get the defaults and the type checks.
 - **The keys of 0.1.x and SDK 6 are no longer read.** In 0.1.x the `BugseeLaunchOptions(Map)`
