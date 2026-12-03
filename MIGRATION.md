@@ -112,6 +112,9 @@
 - Messages sent with `Bugsee.log(...)` are not passed through the log filter set with
   `setLogFilter`, as on Android; iOS SDK 6 filtered them. Only captured console logs are
   filtered.
+- WebSocket events (open, send, message, close and error) reach the network filter as
+  `BugseeNetworkEventStage.WebSocket`, as on Android. 0.1.x reported them as `Before`, and a
+  WebSocket error as `Errors`.
 - `pause()` before `launch()` is now honored: the session starts paused, and `Paused` is reported
   right away, before `Launched`. iOS SDK 6 ignored it.
 - The lifecycle events `Started`, `BeforeFeedbackShown` and `AfterFeedbackShown` are no longer

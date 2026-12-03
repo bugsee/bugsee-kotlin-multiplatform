@@ -13,7 +13,7 @@ public actual class BugseeNetworkEvent (internal val impl: swiftPMImport.com.bug
         get() = impl.method ?: ""
 
     public actual val stage: BugseeNetworkEventStage
-        get() = BugseeIOSUtils.convertNetworkEventStage(impl.bugseeNetworkEventType)
+        get() = BugseeIOSUtils.convertNetworkEventStage(impl.bugseeNetworkEventType, impl.type)
 
     public actual val responseCode: Int
         get() = impl.responseCode.toInt()
