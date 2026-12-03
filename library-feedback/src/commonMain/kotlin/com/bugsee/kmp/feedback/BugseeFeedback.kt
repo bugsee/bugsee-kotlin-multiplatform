@@ -25,8 +25,10 @@ public object BugseeFeedback {
     }
 
     /**
-     * Sets the listener for the conversation's messages, replacing the previous one; `null`
-     * removes it. Its methods are called on the main thread.
+     * Sets the listener for the conversation's messages, replacing the previous one; `null` removes
+     * it. Its methods are called on the main thread. Bugsee keeps a strong reference to it until
+     * you replace it or pass `null`, so don't capture an Activity, a view controller or a view in
+     * it.
      */
     public fun setListener(listener: BugseeFeedbackListener?) {
         platformSetFeedbackListener(listener)
