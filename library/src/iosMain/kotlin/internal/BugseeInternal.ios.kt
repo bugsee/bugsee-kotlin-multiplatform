@@ -1,6 +1,7 @@
 package com.bugsee.kmp.internal
 
 import swiftPMImport.com.bugsee.library.BugseeOptions
+import swiftPMImport.com.bugsee.library.BugseeReportHandlerProtocol
 import swiftPMImport.com.bugsee.library.BugseeTheme
 import swiftPMImport.com.bugsee.library.setWrapper
 import com.bugsee.kmp.BugseeAppearance
@@ -23,10 +24,12 @@ import com.bugsee.kmp.BugseeReportFieldsFilter
 import com.bugsee.kmp.BugseeSeverity
 import com.bugsee.kmp.EventHandler
 import com.bugsee.kmp.nsexception.*
+import platform.Foundation.NSLock
 import platform.Foundation.NSThread
 import platform.UIKit.UIView
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
+import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicBoolean
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
@@ -64,6 +67,15 @@ internal fun networkFilterDecision(
     }
 }
 
+private inline fun <T> NSLock.withLock(block: () -> T): T {
+    lock()
+    try {
+        return block()
+    } finally {
+        unlock()
+    }
+}
+
 public actual class BugseeInternal {
     // Where a failure of the log or network filter is reported (replaced in tests).
     internal var reportFilterFailureTo: (String) -> Unit = ::reportFilterFailure
@@ -77,29 +89,49 @@ public actual class BugseeInternal {
     public var lifecycleEventHandler: BugseeLifecycleEventListener? = null
 
     // The report fields filters and the attachments provider run on the SDK's report handler,
-    // which is installed while any of them is set.
+    // which is installed while any of them is set. Each setter writes its hook and installs or
+    // removes the handler under reportHandlerLock, as the Android setters are @Synchronized.
+    // Without it, a setter that clears a hook could install no handler after a concurrent setter
+    // installed one for its hook, and that hook would not run. The handler reads the hooks
+    // without the lock, so they are @Volatile: a report that runs during a setter call gets the
+    // old or the new hook.
+    private val reportHandlerLock = NSLock()
+
+    // Installs the SDK's report handler, or removes it with null (replaced in tests).
+    internal var installReportHandler: (BugseeReportHandlerProtocol?) -> Unit = { BugseeSDK.setReportHandler(it) }
+
+    @Volatile
     public var attachmentsProviderHandler: BugseeAttachmentsProvider? = null
         set(value) {
-            field = value
-            synchronizeReportHandler()
+            reportHandlerLock.withLock {
+                field = value
+                synchronizeReportHandler()
+            }
         }
+    @Volatile
     public var reportFieldsFiller: BugseeReportFieldsFiller? = null
         set(value) {
-            field = value
-            synchronizeReportHandler()
+            reportHandlerLock.withLock {
+                field = value
+                synchronizeReportHandler()
+            }
         }
+    @Volatile
     public var reportFieldsFilter: BugseeReportFieldsFilter? = null
         set(value) {
-            field = value
-            synchronizeReportHandler()
+            reportHandlerLock.withLock {
+                field = value
+                synchronizeReportHandler()
+            }
         }
 
     internal val bugseeDelegate = BugseeDelegateWrapper(this)
     private val reportHandler = BugseeReportHandlerWrapper(this)
 
+    // Called with reportHandlerLock held.
     private fun synchronizeReportHandler() {
         val needed = attachmentsProviderHandler != null || reportFieldsFiller != null || reportFieldsFilter != null
-        BugseeSDK.setReportHandler(if (needed) reportHandler else null)
+        installReportHandler(if (needed) reportHandler else null)
     }
 
     // Registered before launch, so the first session already carries the wrapper metadata. The
