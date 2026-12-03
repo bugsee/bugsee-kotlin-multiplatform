@@ -23,12 +23,7 @@ public object Bugsee {
      * Launches Bugsee with the app token [apiKey] and the launch [options], keyed by
      * [BugseeOptions].
      *
-     * On iOS, call it on the main thread. If it is called on another thread, the iOS SDK reads
-     * UIKit state on that thread, which Main Thread Checker reports. While the app is not in the
-     * background, the SDK then runs the rest of the launch on the main thread and blocks the
-     * calling thread until that part is done. If the main thread waits for the calling thread at
-     * that moment, the app hangs, for example when the main thread runs
-     * `runBlocking { withContext(Dispatchers.Default) { Bugsee.launch(token) } }`.
+     * On iOS, call it on the main thread, for the reason given on `launch(apiKey)`.
      */
     public fun launch(apiKey: String, options: Map<String, Any>?) {
         bugseeInternal.launch(apiKey, options)
@@ -37,12 +32,7 @@ public object Bugsee {
     /**
      * Launches Bugsee with the app token [apiKey] and the launch [options].
      *
-     * On iOS, call it on the main thread. If it is called on another thread, the iOS SDK reads
-     * UIKit state on that thread, which Main Thread Checker reports. While the app is not in the
-     * background, the SDK then runs the rest of the launch on the main thread and blocks the
-     * calling thread until that part is done. If the main thread waits for the calling thread at
-     * that moment, the app hangs, for example when the main thread runs
-     * `runBlocking { withContext(Dispatchers.Default) { Bugsee.launch(token) } }`.
+     * On iOS, call it on the main thread, for the reason given on `launch(apiKey)`.
      */
     public fun launch(apiKey: String, options: BugseeLaunchOptions?) {
         bugseeInternal.launch(apiKey, options)
