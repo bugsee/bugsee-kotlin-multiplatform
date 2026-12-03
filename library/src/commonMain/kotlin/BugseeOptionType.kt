@@ -16,11 +16,11 @@ internal sealed class BugseeOptionType {
     }
 
     object IntType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toInt()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toIntInRangeOrNull()
     }
 
     object FloatType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toFloat()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toFiniteFloatOrNull()
     }
 
     object StringType : BugseeOptionType() {
@@ -45,7 +45,7 @@ internal sealed class BugseeOptionType {
             val entry = when (value) {
                 is Enum<*> -> value.takeIf { it in names.values }
                 is String -> names[value.lowercase()]
-                is Number -> values[value.toInt()]
+                is Number -> value.toWholeIntOrNull()?.let { values[it] }
                 else -> null
             } ?: return null
 
@@ -57,3 +57,25 @@ internal sealed class BugseeOptionType {
             (if (isAndroid) android else ios)?.get(value) ?: (value as Enum<*>).name
     }
 }
+
+/**
+ * This number as an Int, or `null` when it is NaN, infinite or outside the Int range. A fraction is
+ * dropped. The Android SDK's option parser does the same for a Long, a Float and a Double, and
+ * converts other numbers unchecked.
+ */
+internal fun Number.toIntInRangeOrNull(): Int? = when (this) {
+    is Byte, is Short, is Int -> toInt()
+    is Long -> if (this >= Int.MIN_VALUE && this <= Int.MAX_VALUE) toInt() else null
+    else -> toDouble().let { if (it.isFinite() && it >= Int.MIN_VALUE && it <= Int.MAX_VALUE) it.toInt() else null }
+}
+
+/** This number as an Int when it is a whole number in the Int range, else `null`: an enum's native value. */
+internal fun Number.toWholeIntOrNull(): Int? = toIntInRangeOrNull()?.takeIf { it.toDouble() == toDouble() }
+
+/**
+ * This number as a Float, or `null` when it is NaN, infinite or outside the Float range, as the
+ * Android SDK's option parser does for a Double. Both SDKs take a Float NaN as it is, and a NaN
+ * performance sample rate never samples.
+ */
+internal fun Number.toFiniteFloatOrNull(): Float? =
+    toDouble().let { if (it.isFinite() && it >= -Float.MAX_VALUE && it <= Float.MAX_VALUE) it.toFloat() else null }
