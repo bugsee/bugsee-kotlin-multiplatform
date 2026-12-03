@@ -178,6 +178,13 @@ public actual class BugseeInternal {
         BugseeSDK.launchWithToken(apiKey, nativeOptions(options))
     }
 
+    public actual fun launch(apiKey: String, options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        installKotlinCrashHook(options)
+        BugseeSDK.launchWithToken(apiKey, nativeOptions(options)) { started ->
+            runAppCompletion("launch") { onComplete(started) }
+        }
+    }
+
     @Suppress("UNCHECKED_CAST")
     private fun nativeOptions(options: BugseeLaunchOptions?): BugseeOptions? =
         options?.let { BugseeOptions.optionsFrom(it.toMap() as? Map<Any?, *>) }
@@ -196,6 +203,10 @@ public actual class BugseeInternal {
         BugseeSDK.stop({})
     }
 
+    public actual fun stop(onStopped: () -> Unit) {
+        BugseeSDK.stop { runAppCompletion("stop") { onStopped() } }
+    }
+
     public actual fun relaunch() {
         relaunch(null as BugseeLaunchOptions?)
     }
@@ -209,6 +220,13 @@ public actual class BugseeInternal {
     // Like launch: a raw map goes through BugseeLaunchOptions.
     public actual fun relaunch(options: Map<String, Any>?) {
         relaunch(options?.let { BugseeLaunchOptions(it) })
+    }
+
+    public actual fun relaunch(options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        installKotlinCrashHook(options)
+        BugseeSDK.relaunchWithOptions(nativeOptions(options)) { relaunched ->
+            runAppCompletion("relaunch") { onComplete(relaunched) }
+        }
     }
 
     public fun getAppearance(): BugseeTheme {
