@@ -8,6 +8,7 @@ import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
 import platform.CoreGraphics.CGFloatVar
+import platform.Foundation.NSLock
 import platform.UIKit.UIColor
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KMutableProperty1
@@ -45,11 +46,39 @@ private fun argbIntToUIColor(value: Int): UIColor {
 
 private fun theme(): BugseeTheme = BugseeSDK.getAppearance()
 
+/**
+ * The theme colors set through [BugseeAppearance] and not cleared since. The theme is the SDK's
+ * singleton, so this is process-wide too. A color's theme write and its entry here change under one
+ * lock, so concurrent sets of one color leave both in the same state.
+ */
+private object ColorsSet {
+    private val lock = NSLock()
+    private val names = mutableSetOf<String>()
+
+    fun <T> withLock(block: (MutableSet<String>) -> T): T {
+        lock.lock()
+        try {
+            return block(names)
+        } finally {
+            lock.unlock()
+        }
+    }
+}
+
+// A color reads null until it is set through KMP, as on Android, where the SDK returns only the
+// colors the app set. The iOS theme returns its default for an unset color, often a dynamic system
+// color that follows light and dark mode; read as an ARGB Int and written back, it would become a
+// static color, and the Feedback add-on takes a static background as a light or dark style to force.
+// After a set through KMP the theme's current color is read, so a later native change shows.
 private fun color(ref: KMutableProperty1<BugseeTheme, UIColor?>) = object : ReadWriteProperty<Any?, Int?> {
-    override fun getValue(thisRef: Any?, property: KProperty<*>): Int? = colorToArgbInt(ref.get(theme()))
+    override fun getValue(thisRef: Any?, property: KProperty<*>): Int? =
+        ColorsSet.withLock { names -> if (ref.name in names) colorToArgbInt(ref.get(theme())) else null }
 
     override fun setValue(thisRef: Any?, property: KProperty<*>, value: Int?) {
-        ref.set(theme(), value?.let(::argbIntToUIColor))
+        ColorsSet.withLock { names ->
+            ref.set(theme(), value?.let(::argbIntToUIColor))
+            if (value == null) names -= ref.name else names += ref.name
+        }
     }
 }
 

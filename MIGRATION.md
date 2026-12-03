@@ -273,8 +273,13 @@ add-on. Add `com.bugsee:bugsee-kotlin-multiplatform-feedback` (the same version 
 
 - Setting a property of the other platform is still ignored, but now logged once per property;
   reading it still returns `null`.
-- `feedbackEmailSkipTextColor` now also works on iOS (`BugseeTheme.feedbackEmailSkipColor`); reading
-  it there returns the SDK default until it is set, like the other iOS colors.
+- On iOS a color reads `null` until it is set through `Bugsee.appearance`, as on Android. 0.1.x read
+  the native `BugseeTheme`, so it also returned the SDK default and a color your app set only there.
+  Many iOS SDK 7 defaults follow light and dark mode (the feedback backgrounds are the system
+  background), which an ARGB `Int` cannot: written back, it would fix the color, and the feedback
+  chat and e-mail screen would keep one style. Setting `null` still goes back to the SDK default.
+  The read-only colors (`mainBugseeColor`, …) still return the SDK's colors.
+- `feedbackEmailSkipTextColor` now also works on iOS (`BugseeTheme.feedbackEmailSkipColor`).
 - `reportSendButtonColor` and `reportCloseButtonColor` (iOS) are deprecated: iOS SDK 7 does not
   apply them.
 - On iOS an unset placeholder (`reportSummaryPlaceholder`, …) reads as `null` instead of `""`.
