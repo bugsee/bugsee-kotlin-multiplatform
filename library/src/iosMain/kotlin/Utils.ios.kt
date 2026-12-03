@@ -3,10 +3,10 @@ package com.bugsee.kmp
 import com.bugsee.kmp.internal.Logger
 import com.bugsee.kmp.internal.MAX_ATTACHMENT_BYTES
 import com.bugsee.kmp.internal.fitsAttachmentSizeLimit
+import com.bugsee.kmp.internal.unsupportedAttachmentPath
 import kotlinx.cinterop.*
 import swiftPMImport.com.bugsee.library.BugseeLifecycleEventType
 import swiftPMImport.com.bugsee.library.BugseeNetworkType as NativeNetworkType
-import platform.Foundation.NSBundle
 import platform.Foundation.NSData
 import platform.Foundation.NSURL
 import platform.Foundation.create
@@ -91,7 +91,8 @@ internal class BugseeIOSUtils {
         /**
          * Converts [attachment] for the SDK. Returns `null`, and logs a warning, when the SDK would
          * drop it: it has no data, or more than [MAX_ATTACHMENT_BYTES]. The size of a file is checked
-         * before the file is read, so a larger file is not read into memory.
+         * before the file is read, so a larger file is not read into memory. A path that is not an
+         * absolute path or a `file://` URI also gives `null`, with an error.
          */
         @OptIn(BetaInteropApi::class)
         fun convertAttachment(attachment: BugseeAttachment): swiftPMImport.com.bugsee.library.BugseeAttachment? {
@@ -107,7 +108,7 @@ internal class BugseeIOSUtils {
                         }
                         nativeAttachment(name, null, data)
                     }
-                    !filePath.isNullOrEmpty() -> convertFileAttachment(name, filePath)
+                    filePath != null -> convertFileAttachment(name, filePath)
                     else -> {
                         Logger.w(TAG, "attachment '$name' has neither data nor a file path, so it is not added")
                         null
@@ -125,12 +126,20 @@ internal class BugseeIOSUtils {
         ): swiftPMImport.com.bugsee.library.BugseeAttachment? {
             Logger.d(TAG, "convertAttachment filePath = $filePath")
             val url = when {
+                // An Android asset; checked first, as it is a file:// URL too.
+                filePath.startsWith("file:///android_asset/") -> {
+                    Logger.e(TAG, unsupportedAttachmentPath(name, filePath))
+                    return null
+                }
                 // file:// URL (e.g. from Compose Resources Res.getUri())
                 filePath.startsWith("file://") -> NSURL.URLWithString(filePath)
                 // Absolute path (e.g. /tmp/generated_file.txt)
                 filePath.startsWith("/") -> NSURL.fileURLWithPath(filePath)
-                // Relative path — resolved against the app bundle's resource directory
-                else -> NSURL.fileURLWithPath(NSBundle.mainBundle.resourcePath + "/" + filePath)
+                // Not resolved against the app bundle, as Android has no counterpart.
+                else -> {
+                    Logger.e(TAG, unsupportedAttachmentPath(name, filePath))
+                    return null
+                }
             }
             if (url == null) {
                 Logger.w(TAG, "attachment '$name': '$filePath' is not a valid file URL, so it is not added")

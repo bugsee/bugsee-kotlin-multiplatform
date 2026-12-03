@@ -131,7 +131,13 @@
 - `upload(..., includeVideo = false)` cannot be honored: iOS SDK 7 always includes video.
 - A Kotlin exception's causes are reported on iOS: the reason of a logged exception or a Kotlin
   crash lists them after the message, one `Caused by: <cause>` line each (up to 10). The stack
-  frames are those of the exception itself, as before.
+  frames are those of the exception itself, not of its causes.
+- The stack frames of a logged exception or a Kotlin crash on iOS start where the exception is
+  created, as on Android, when the frames carry Kotlin symbols (a debug build); without them
+  nothing changes. 0.1.x also sent the frames of the exception's constructors (`Throwable`'s, its
+  superclasses' and its own), and the iOS SDK titles a `logException` report with the first frame,
+  so the title read `… at …kfun:kotlin.Throwable#<init>…`. A Kotlin crash's report is titled with
+  the exception name only.
 - `logException(ex, options)` uses only `exceptionDomain` and `rules.skipFrames` on iOS, as on
   Android. `labels`, `includeVideo = false` and custom merging rules are ignored.
 - The Kotlin bindings of the native SDK moved from the package `cocoapods.Bugsee` to
@@ -202,6 +208,12 @@ are not reported.
 A report holds at most 5 attachments of at most 3 MB each on both platforms; the SDKs 6 kept 3.
 The attachments of `setReportAttachmentsProvider` and `BugseeExtendedReport.addAttachment` count
 together. An attachment over 3 MB is not added, and a warning is logged.
+
+A file attachment (`BugseeAttachment.create(name, filePath)`) takes an absolute path or a `file://`
+URI; on Android also a `content://` URI or `file:///android_asset/<path>`. For a file packaged with
+the app, Compose Resources' `Res.getUri()` returns one of these on both platforms. A relative path
+is not added on either platform, and an error is logged. 0.1.x read a relative path from the app
+bundle on iOS and passed it to the Android SDK as it was.
 
 ## Extended reports
 

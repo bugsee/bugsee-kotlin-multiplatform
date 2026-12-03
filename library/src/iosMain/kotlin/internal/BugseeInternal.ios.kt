@@ -185,8 +185,9 @@ public actual class BugseeInternal {
         }
     }
 
+    // The options launch and relaunch pass to the SDK (internal for tests).
     @Suppress("UNCHECKED_CAST")
-    private fun nativeOptions(options: BugseeLaunchOptions?): BugseeOptions? =
+    internal fun nativeOptions(options: BugseeLaunchOptions?): BugseeOptions? =
         options?.let { BugseeOptions.optionsFrom(it.toMap() as? Map<Any?, *>) }
 
     // Installs the Kotlin unhandled-exception hook before the SDK's launch or relaunch call, unless
