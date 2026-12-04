@@ -395,6 +395,88 @@ class BugseeLaunchOptionsTest {
         )
     }
 
+    // --- unsigned numbers ---
+
+    @Test
+    fun `an Int option accepts an unsigned number in the Int range`() {
+        fun duration(value: Any) = BugseeLaunchOptions(mapOf(BugseeOptions.Duration to value)).duration
+
+        assertEquals(30, duration(30.toUByte()))
+        assertEquals(30, duration(30.toUShort()))
+        assertEquals(30, duration(30u))
+        assertEquals(30, duration(30uL))
+        assertEquals(255, duration(UByte.MAX_VALUE))
+        assertEquals(65_535, duration(UShort.MAX_VALUE))
+        assertEquals(Int.MAX_VALUE, duration(Int.MAX_VALUE.toUInt()))
+        assertEquals(Int.MAX_VALUE, duration(Int.MAX_VALUE.toULong()))
+    }
+
+    @Test
+    fun `an Int option rejects an unsigned number outside the Int range`() {
+        listOf<Any>(
+            4_294_967_341uL, // wrapped to an Int, 45
+            Int.MAX_VALUE.toUInt() + 1u,
+            UInt.MAX_VALUE,
+            Int.MAX_VALUE.toULong() + 1uL,
+            Long.MAX_VALUE.toULong(),
+            Long.MAX_VALUE.toULong() + 1uL,
+            ULong.MAX_VALUE,
+        ).forEach { value ->
+            val options = BugseeLaunchOptions()
+            options.duration = 30
+            options.setCustomOption(BugseeOptions.Duration, value)
+
+            assertEquals(30, options.duration, "after $value")
+            assertEquals(30, options.toMap()[BugseeOptions.Duration], "sent after $value")
+        }
+    }
+
+    @Test
+    fun `a Float option accepts any unsigned number`() {
+        fun sampleRate(value: Any) = BugseeLaunchOptions(mapOf(BugseeOptions.PerformanceSampleRate to value)).performanceSampleRate
+
+        assertEquals(1f, sampleRate(1.toUByte()))
+        assertEquals(1f, sampleRate(1.toUShort()))
+        assertEquals(1f, sampleRate(1u))
+        assertEquals(1f, sampleRate(1uL))
+        assertEquals(0f, sampleRate(0u))
+        assertEquals(UInt.MAX_VALUE.toFloat(), sampleRate(UInt.MAX_VALUE))
+        assertEquals(Long.MAX_VALUE.toFloat(), sampleRate(Long.MAX_VALUE.toULong()))
+        assertEquals(ULong.MAX_VALUE.toFloat(), sampleRate(ULong.MAX_VALUE))
+    }
+
+    @Test
+    fun `an enum option accepts an unsigned native value`() {
+        listOf<Any>(1.toUByte(), 1.toUShort(), 1u, 1uL).forEach { value ->
+            val options = BugseeLaunchOptions(mapOf(BugseeOptions.CaptureVideoQuality to value))
+
+            assertEquals(BugseeVideoQuality.Medium, options.captureVideoQuality, "after $value")
+        }
+    }
+
+    @Test
+    fun `an enum option rejects an unsigned number outside the Int range`() {
+        // Wrapped to an Int, 4_294_967_297 would be 1, BugseeFrameRate.Low; the others -1.
+        listOf<Any>(4_294_967_297uL, UInt.MAX_VALUE, ULong.MAX_VALUE).forEach { value ->
+            val options = BugseeLaunchOptions(mapOf(BugseeOptions.CaptureVideoFrameRate to value))
+
+            assertEquals(BugseeFrameRate.High, options.captureVideoFrameRate, "after $value")
+        }
+    }
+
+    @Test
+    fun `a rejected unsigned number is logged`() {
+        val errors = mutableListOf<String>()
+        val store = BugseeLaunchOptionsStore(logError = { errors += it })
+
+        store.put(BugseeOptions.Duration, 3_000_000_000u)
+
+        assertEquals(
+            "Ignoring launch option ${BugseeOptions.Duration}: UInt value '3000000000' does not fit the option on this platform",
+            errors.single(),
+        )
+    }
+
     // --- enum values ---
 
     @Test
