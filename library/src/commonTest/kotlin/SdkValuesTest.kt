@@ -1,5 +1,6 @@
 package com.bugsee.kmp.internal
 
+import kotlin.math.nextDown
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -48,8 +49,54 @@ class SdkValuesTest {
             assertNull(attributeValue("a", value), "attribute $value")
             assertNull(customOptionValue("a", value), "custom option $value")
         }
-        assertEquals(Double.MAX_VALUE, attributeValue("a", Double.MAX_VALUE))
-        assertEquals(-Float.MAX_VALUE, customOptionValue("a", -Float.MAX_VALUE))
+        assertEquals(Double.MAX_VALUE, customOptionValue("a", Double.MAX_VALUE))
+        assertEquals(-Float.MAX_VALUE, attributeValue("a", -Float.MAX_VALUE))
+    }
+
+    @Test
+    fun `a global attribute that is a Double that does not fit a Float is dropped`() {
+        val values = listOf(
+            1e39,
+            -1e39,
+            Double.MAX_VALUE,
+            -Double.MAX_VALUE,
+            Float.MAX_VALUE.toDouble(), // the Android SDK drops Float.MAX_VALUE and more
+            (-Float.MAX_VALUE.toDouble()).nextDown(),
+            1e-50,
+            -1e-50,
+            Double.MIN_VALUE,
+            Float.MIN_VALUE.toDouble() / 2, // becomes 0f
+        )
+        for (value in values) {
+            assertNull(attributeValue("a", value), "attribute $value")
+        }
+    }
+
+    @Test
+    fun `a global attribute that is a Double that fits a Float is kept`() {
+        val values = listOf(
+            0.0,
+            1.5,
+            0.1,
+            3.4e38,
+            Float.MAX_VALUE.toDouble().nextDown(),
+            -Float.MAX_VALUE.toDouble(),
+            Float.MIN_VALUE.toDouble(),
+            -Float.MIN_VALUE.toDouble(),
+            1e-45, // becomes Float.MIN_VALUE
+        )
+        for (value in values) {
+            assertEquals(value, attributeValue("a", value), "attribute $value")
+        }
+        assertEquals(-0.0, attributeValue("a", -0.0))
+    }
+
+    @Test
+    fun `the Float range applies to global attributes only`() {
+        assertEquals(1e39, customOptionValue("a", 1e39))
+        assertEquals(1e39, sdkValue(1e39))
+        assertEquals(listOf(1e-50), sdkValue(listOf(1e-50)))
+        assertEquals(linkedMapOf<String, Any?>("big" to 1e39), eventParams(mapOf("big" to 1e39)))
     }
 
     @Test
