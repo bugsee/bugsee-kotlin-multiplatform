@@ -367,9 +367,11 @@ public object Bugsee {
      * other type, including a collection, and NaN or infinity, is not set, and an error is logged.
      *
      * Byte, Short, UByte and UShort values are stored as Int, UInt and ULong values as Long; a ULong
-     * above `Long.MAX_VALUE` is not set. On Android the SDK stores a Double as a Float: it does not
-     * store a Double of `Float.MAX_VALUE` or more, and saves one below `-Float.MAX_VALUE` as
-     * `-Infinity`. On iOS [getAttribute] returns a Boolean as a Byte, `1` or `0`.
+     * above `Long.MAX_VALUE` is not set. A Double that does not fit a Float, such as `1e39` or
+     * `1e-50`, is not set either, and an error is logged: the Android SDK stores a Double as a Float,
+     * so it would drop such a value or record it as `-Infinity` or 0. On Android reports get the
+     * Float, and so does [getAttribute] after a restart. On iOS [getAttribute] returns a Boolean as a
+     * Byte, `1` or `0`.
      */
     public fun setAttribute(name: String, value: Any) {
         bugseeInternal.setAttribute(name, value)

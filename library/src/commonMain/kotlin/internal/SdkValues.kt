@@ -1,5 +1,6 @@
 package com.bugsee.kmp.internal
 
+import com.bugsee.kmp.toFiniteFloatOrNull
 import kotlin.time.Instant
 
 /*
@@ -27,6 +28,12 @@ import kotlin.time.Instant
  * write values later on their own threads, and Kotlin/Native would hand the iOS SDK the app's
  * collection itself.
  *
+ * A global attribute that is a Double must also fit a Float: Android SDK 7.6.0 saves a Double
+ * attribute as a Float (BugseeAttributes.java:174-180), and reports read the saved attributes
+ * (toMap(), :214-217), as does getAttribute after a restart. It drops one of Float.MAX_VALUE or more
+ * without a word, saves one below -Float.MAX_VALUE as -Float.MAX_VALUE or -Infinity, and one too
+ * close to 0 as 0 (1e39, -1e39 and 1e-50 seen on the emulator).
+ *
  * A date, a kotlin.time.Instant or a date of the platform, is passed as an ISO 8601 string in UTC,
  * as Instant writes itself: the iOS SDK would write an NSDate as seconds since 1970 and an Instant as
  * null in a report attribute, the Android SDK a Date as its toString() in the device time zone.
@@ -37,9 +44,27 @@ import kotlin.time.Instant
 
 private const val TAG = "BugseeValues"
 
-/** The value of a global attribute; `null`, logged, when [value] is not a scalar. */
-internal fun attributeValue(name: String, value: Any): Any? =
-    sdkScalar(value) ?: null.also { Logger.e(TAG, "setAttribute: ignoring '$name': ${notScalar(value)}") }
+/**
+ * The value of a global attribute; `null`, logged, when [value] is not a scalar or is a Double that
+ * does not fit a Float.
+ */
+internal fun attributeValue(name: String, value: Any): Any? {
+    val scalar = sdkScalar(value)
+    val problem = when {
+        scalar == null -> notScalar(value)
+        scalar is Double && !scalar.fitsFloat() ->
+            "$scalar does not fit a Float (the Android SDK stores a Double attribute as a Float)"
+        else -> return scalar
+    }
+    Logger.e(TAG, "setAttribute: ignoring '$name': $problem")
+    return null
+}
+
+/**
+ * Whether this Double can be stored as a Float: within the Float range, below Float.MAX_VALUE, which
+ * the Android SDK does not store, and not so close to 0 that it would become 0.
+ */
+private fun Double.fitsFloat(): Boolean = toFiniteFloatOrNull() != null && this < Float.MAX_VALUE
 
 /** The value of a custom launch option; `null`, logged, when [value] is not a scalar. */
 internal fun customOptionValue(key: String, value: Any): Any? =

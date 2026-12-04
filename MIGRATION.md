@@ -159,8 +159,9 @@
 and the platform. 0.2.0 converts them the same way on both platforms before the SDK gets them:
 
 - `setAttribute` takes a String, a Boolean or a finite number. A value of another type, a
-  collection included, and NaN or infinity are not set, and an error is logged. Byte, Short, UByte
-  and UShort values are stored as Int, UInt and ULong values as Long.
+  collection included, NaN or infinity, and a Double that does not fit a Float (such as `1e39` or
+  `1e-50`) are not set, and an error is logged. Byte, Short, UByte and UShort values are stored as
+  Int, UInt and ULong values as Long.
 - On Android a `Set<String>` attribute is not set either, although Android SDK 7 stores one: the
   rule is the same on both platforms.
 - `trace` values, `event` params and report attributes (`BugseeExtendedReport.setAttribute`) take
@@ -178,9 +179,10 @@ and the platform. 0.2.0 converts them the same way on both platforms before the 
 - A custom launch option (`setCustomOption`, or an unknown key in the `Map` overload of `launch`)
   that is not a String, a Boolean or a finite number is dropped, and an error is logged: given a
   NaN or infinite launch option, iOS SDK 7.1.0 does not initialize the session.
-- On Android the SDK stores a Double attribute as a Float: it does not store a Double of
-  `Float.MAX_VALUE` or more, and saves one below `-Float.MAX_VALUE` as `-Infinity`. On iOS the SDK
-  records a Boolean in a trace value, an event param or a report as `1` or `0`, and
+- On Android the SDK stores a Double attribute as a Float: reports get the Float, and so does
+  `getAttribute` after a restart. A Double that does not fit a Float would be dropped or become
+  `-Infinity` or 0, so it is not set on either platform.
+- On iOS the SDK records a Boolean in a trace value, an event param or a report as `1` or `0`, and
   `getAttribute` returns a Boolean attribute as a Byte, `1` or `0`.
 
 ## Network filter and redaction
