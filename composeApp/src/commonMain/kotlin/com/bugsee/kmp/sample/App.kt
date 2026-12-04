@@ -293,6 +293,9 @@ fun MainScreen(
                     "The Exceptions button is wrapped in BugseeProtect: it is hidden in the video.",
                     style = MaterialTheme.typography.bodySmall
                 )
+                rememberProtectedSheetPresenter()?.let { present ->
+                    CategoryButton("Protected Sheet", onClick = present)
+                }
                 CategoryButton("Filters & Listeners") { onNavigate(Screen.FiltersListeners) }
                 CategoryButton("Report Filters") { onNavigate(Screen.ReportFilters) }
                 CategoryButton("Attributes") { onNavigate(Screen.Attributes) }
