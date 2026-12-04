@@ -42,6 +42,25 @@ class SdkValuesTest {
     }
 
     @Test
+    fun `a global attribute or a custom option that is NaN or infinite is dropped`() {
+        val values = listOf<Any>(Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Float.NaN, Float.POSITIVE_INFINITY, Float.NEGATIVE_INFINITY)
+        for (value in values) {
+            assertNull(attributeValue("a", value), "attribute $value")
+            assertNull(customOptionValue("a", value), "custom option $value")
+        }
+        assertEquals(Double.MAX_VALUE, attributeValue("a", Double.MAX_VALUE))
+        assertEquals(-Float.MAX_VALUE, customOptionValue("a", -Float.MAX_VALUE))
+    }
+
+    @Test
+    fun `NaN and infinity in a trace value or event params become their text`() {
+        assertEquals("NaN", sdkValue(Double.NaN))
+        assertEquals("Infinity", sdkValue(Float.POSITIVE_INFINITY))
+        assertEquals(listOf("-Infinity", 1.5, "NaN"), sdkValue(doubleArrayOf(Double.NEGATIVE_INFINITY, 1.5, Double.NaN)))
+        assertEquals(linkedMapOf<String, Any?>("nan" to "NaN", "ok" to 2.5f), eventParams(mapOf("nan" to Float.NaN, "ok" to 2.5f)))
+    }
+
+    @Test
     fun `a trace value keeps collections as copies and a set as a list`() {
         val numbers = mutableListOf(1, 2)
         val names = linkedSetOf("a", "b")
