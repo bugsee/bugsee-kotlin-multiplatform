@@ -16,11 +16,11 @@ internal sealed class BugseeOptionType {
     }
 
     object IntType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toIntInRangeOrNull()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = value.asNumberOrNull()?.toIntInRangeOrNull()
     }
 
     object FloatType : BugseeOptionType() {
-        override fun coerce(value: Any, isAndroid: Boolean): Any? = (value as? Number)?.toFiniteFloatOrNull()
+        override fun coerce(value: Any, isAndroid: Boolean): Any? = value.asNumberOrNull()?.toFiniteFloatOrNull()
     }
 
     object StringType : BugseeOptionType() {
@@ -45,8 +45,7 @@ internal sealed class BugseeOptionType {
             val entry = when (value) {
                 is Enum<*> -> value.takeIf { it in names.values }
                 is String -> names[value.lowercase()]
-                is Number -> value.toWholeIntOrNull()?.let { values[it] }
-                else -> null
+                else -> value.asNumberOrNull()?.toWholeIntOrNull()?.let { values[it] }
             } ?: return null
 
             val accepted = if (isAndroid) android else ios
@@ -56,6 +55,20 @@ internal sealed class BugseeOptionType {
         override fun toNative(value: Any, isAndroid: Boolean): Any =
             (if (isAndroid) android else ios)?.get(value) ?: (value as Enum<*>).name
     }
+}
+
+/**
+ * This value as a [Number], or `null` when it is not a number. An unsigned number, which is not a
+ * [Number], becomes a signed one: a UByte or a UShort an Int, a UInt a Long, and a ULong a Long up
+ * to `Long.MAX_VALUE` and a Double, rounded, above it.
+ */
+internal fun Any.asNumberOrNull(): Number? = when (this) {
+    is Number -> this
+    is UByte -> toInt()
+    is UShort -> toInt()
+    is UInt -> toLong()
+    is ULong -> if (this <= Long.MAX_VALUE.toULong()) toLong() else toDouble()
+    else -> null
 }
 
 /**
