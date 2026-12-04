@@ -96,12 +96,18 @@ public object Bugsee {
         bugseeInternal.relaunch()
     }
 
-    /** Relaunches Bugsee with [options]. Asynchronous: see the overload with `onComplete`. */
+    /**
+     * Relaunches Bugsee with [options], which replace the current ones; `null` for the defaults.
+     * Asynchronous: see the overload with `onComplete`.
+     */
     public fun relaunch(options: BugseeLaunchOptions?) {
         bugseeInternal.relaunch(options)
     }
 
-    /** Relaunches Bugsee with [options]. Asynchronous: see the overload with `onComplete`. */
+    /**
+     * Relaunches Bugsee with [options], which replace the current ones; `null` for the defaults.
+     * Asynchronous: see the overload with `onComplete`.
+     */
     public fun relaunch(options: Map<String, Any>?) {
         bugseeInternal.relaunch(options)
     }
@@ -109,6 +115,9 @@ public object Bugsee {
     /**
      * Relaunches Bugsee with [options], `null` for the defaults, and calls [onComplete] once, with
      * whether it relaunched.
+     *
+     * The options replace the current ones; they are not merged: an option you don't set takes its
+     * default, not the value the running session has.
      *
      * `false` means the relaunch did not happen, for example Bugsee is not launched, is still
      * launching or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
@@ -125,10 +134,20 @@ public object Bugsee {
     }
 
     // Logging methods
+    /**
+     * Writes [message] to the session's Bugsee log. The log filter ([setLogFilter]) does not see
+     * it.
+     *
+     * What is sent right after [launch], before capture has started, can be lost. On iOS `log`,
+     * [trace] and [event] can be dropped until capture has started, which the
+     * [BugseeLifecycleEvent.Launched] event follows; on Android [trace] is dropped in that window,
+     * while `log` and [event] are kept.
+     */
     public fun log(message: String) {
         bugseeInternal.log(message)
     }
 
+    /** Writes [message] at [level] to the session's Bugsee log; see `log(message)`. */
     public fun log(message: String, level: BugseeLogLevel) {
         bugseeInternal.log(message, level)
     }
@@ -145,17 +164,27 @@ public object Bugsee {
      * to the millisecond. On Android a `BigDecimal` or a `BigInteger` is recorded as an exact number.
      * On iOS `NSData`, `NSURL` and `NSNull` are recorded as the SDK writes them, and the SDK records a
      * Boolean as `1` or `0`.
+     *
+     * A trace recorded right after [launch], before capture has started, is lost: see
+     * `log(message)`.
      */
     public fun trace(traceName: String, value: Any) {
         bugseeInternal.trace(traceName, value)
     }
 
     // Event methods
+    /**
+     * Records the event [eventName]. On iOS an event recorded right after [launch], before capture
+     * has started, is lost: see `log(message)`.
+     */
     public fun event(eventName: String) {
         bugseeInternal.event(eventName)
     }
 
-    /** Records the event [eventName] with [params], whose values are recorded as [trace] records a value. */
+    /**
+     * Records the event [eventName] with [params], whose values are recorded as [trace] records a
+     * value. On iOS an event recorded right after [launch] can be lost, as `event(eventName)` says.
+     */
     public fun event(eventName: String, params: Map<String, Any>?) {
         bugseeInternal.event(eventName, params)
     }
@@ -248,6 +277,13 @@ public object Bugsee {
      *     event
      * }
      * ```
+     *
+     * Keep the filter fast. On iOS it runs for a request's [BugseeNetworkEventStage.Before] event
+     * on the thread that calls `resume()` on the request's `NSURLSessionTask`, before the request
+     * starts.
+     *
+     * Bugsee keeps a strong reference to it until you replace it or pass `null`, so don't capture
+     * an Activity, a view controller or a view in it.
      */
     public fun setNetworkEventFilter(filter: BugseeNetworkFilter?) {
         bugseeInternal.setNetworkEventFilter(filter)
@@ -275,11 +311,25 @@ public object Bugsee {
      * captures that line too and passes it to the filter again. If the filter throws, the line is
      * dropped, as the SDKs do, and the first failure of this filter is written once to the Bugsee
      * log and the console, with the exception's class only.
+     *
+     * Bugsee keeps a strong reference to it until you replace it or pass `null`, so don't capture
+     * an Activity, a view controller or a view in it.
      */
     public fun setLogFilter(filter: BugseeLogFilter?) {
         bugseeInternal.setLogFilter(filter)
     }
 
+    /**
+     * Sets [listener], which gets Bugsee's lifecycle events, replacing the previous one; `null`
+     * removes it. Set it before [launch]: on Android an event goes to the listener set when the
+     * event happens, so a listener set later misses the launch's events.
+     *
+     * On iOS the listener runs on the main thread. On Android it runs on a background thread of the
+     * SDK that also finishes reports, so return quickly: a listener that blocks delays reports.
+     *
+     * Bugsee keeps a strong reference to it until you replace it or pass `null`, so don't capture
+     * an Activity, a view controller or a view in it.
+     */
     public fun setLifecycleEventsListener(listener: BugseeLifecycleEventListener?) {
         bugseeInternal.setLifecycleEventsListener(listener)
     }
@@ -353,6 +403,12 @@ public object Bugsee {
      *   or an abnormal exit, which iOS creates on the next launch, it calls them off the main thread
      *   and waits at most about 3 seconds.
      *
+     * Set the provider and the report fields filters before [launch]. The report of a crash in the
+     * previous run is finished during the launch, with the hooks set at that moment; on Android the
+     * pre-filter of a Java crash already ran in the crashed process. Bugsee keeps a strong
+     * reference to each hook until you replace it or pass `null`, so don't capture an Activity, a
+     * view controller or a view in it.
+     *
      * A report holds at most 5 attachments, counting those added with
      * [BugseeExtendedReport.addAttachment], each of at most 3 MB (3 145 728 bytes). An attachment
      * over 3 MB is not added, and a warning is logged; a file over 3 MB is not read in full. On iOS
@@ -365,6 +421,15 @@ public object Bugsee {
     }
 
     // Data management
+    /**
+     * Deletes the data Bugsee collected on the device: the recorded capture and the reports not
+     * sent yet. Call it while Bugsee is stopped: before [launch], from the `onStopped` of [stop],
+     * or after the [BugseeLifecycleEvent.Stopped] event. [stop] is asynchronous, so right after it
+     * returns Bugsee is still stopping. While Bugsee is launching, launched or stopping, nothing is
+     * deleted and [deletionEventListener] gets `false`. The listener runs on the main thread and
+     * gets `true` when everything was deleted. Attributes and the user identifier are kept. On iOS
+     * it also deletes crash data the SDK has not yet made into a report.
+     */
     public fun deleteCollectedDataOnDevice(deletionEventListener: EventHandler<Boolean>?) {
         bugseeInternal.deleteCollectedDataOnDevice(deletionEventListener)
     }
@@ -383,6 +448,10 @@ public object Bugsee {
      * The SDK creates no report while Bugsee is not launched (on iOS also while it is launching),
      * or when it cannot prepare one: then [provider] is not called and a warning is logged. Use the
      * overload with `onNotCreated` or [createReportOrNull] to learn about it.
+     *
+     * Upload every report you create: a report you don't upload is never sent. On Android the SDK
+     * keeps it in memory until the app exits and deletes its data on the next launch. On iOS its
+     * data stays on the device until [deleteCollectedDataOnDevice].
      */
     public fun createReport(provider: BugseeExtendedReportProvider) {
         bugseeInternal.createReport(provider, null)
@@ -413,7 +482,12 @@ public object Bugsee {
     // Report fields filter
     /**
      * Sets [filler], which can change the fields of a report before the report is created, or
-     * removes it with `null`. [setReportAttachmentsProvider] describes the threads it runs on.
+     * removes it with `null`. [setReportAttachmentsProvider] describes the threads it runs on, and
+     * why to set it before [launch].
+     *
+     * For a report from [createReport], Android runs it before the provider gets the report, so the
+     * provider sees its changes and can overwrite them. iOS runs it in [upload], after the
+     * provider's changes, and can overwrite those.
      */
     public fun setReportFieldsPreFilter(filler: BugseeReportFieldsFiller?) {
         bugseeInternal.setReportFieldsPreFilter(filler)
@@ -422,7 +496,7 @@ public object Bugsee {
     /**
      * Sets [filter], which gets the fields of a report after the report is created and returns the
      * fields to keep, or removes it with `null`. [setReportAttachmentsProvider] describes the
-     * threads it runs on.
+     * threads it runs on, and why to set it before [launch].
      */
     public fun setReportFieldsPostFilter(filter: BugseeReportFieldsFilter?) {
         bugseeInternal.setReportFieldsPostFilter(filter)

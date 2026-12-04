@@ -353,8 +353,8 @@ iOS 7.1.0) and follows the Android SDK 7 naming.
   - iOS: `detectAndReportEarlyCrash` and `captureVideoAdaptive` are on; iOS SDK 6 had neither.
   - iOS: `captureCrashHandlerType` is `MachAndBSD`. 0.1.x used BSD signal handlers only
     (`enableMachExceptions` was off).
-- iOS SDK 7 lets `captureScreenshot` follow `captureVideo` when it is not set. Because every option
-  is sent, set `captureScreenshot = false` yourself when you turn video off.
+- `captureScreenshot` does not depend on `captureVideo` on either platform: with video off, a
+  report still gets a screenshot unless `captureScreenshot` is off.
 - `captureCrashSignals` is a bit set of the signals the native crash handler intercepts; combine
   the `BugseeCrashSignals` constants with `or` (`BugseeCrashSignals.ABRT or BugseeCrashSignals.TRAP`).
   The default `BugseeCrashSignals.Default` lets the SDK choose (every signal); combined with other
@@ -390,8 +390,9 @@ Renamed properties:
 | `reportPrioritySelector` | `reportingUIPrioritySelectorEnabled` |
 | `bugseeStyle` (iOS, `String`) | `reportingUIStyle` (`BugseeStyle`) |
 
-Unchanged: `captureLogs`, `wifiOnlyUpload`, `maxDataSize`, `captureAVPlayer`, `captureOSLogs`,
-`captureDeviceAndNetworkNames` (now iOS only).
+Unchanged names: `captureLogs`, `wifiOnlyUpload`, `maxDataSize`, `captureAVPlayer`, `captureOSLogs`,
+`captureDeviceAndNetworkNames` (now iOS only). iOS SDK 7.1.0 accepts `captureOSLogs` and ignores
+it: it does not capture `os_log` output.
 
 Removed without a direct replacement: `serviceMode` and `fallbackVideoMode` (Android; use
 `captureVideoMode`), `handleAnr` (Android; see the `detectAndReportExitNotResponding` family),
