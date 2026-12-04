@@ -61,7 +61,7 @@ internal class BugseeLaunchOptionsStore(
     }
 
     private fun putCustom(key: String, value: Any) {
-        // Strings, Booleans and numbers only: the iOS SDK writes every option into the session as JSON.
+        // Strings, Booleans and finite numbers only: the iOS SDK writes every option into the session as JSON.
         customOptions[key] = customOptionValue(key, value) ?: return
         if (!key.startsWith(OPTION_KEY_PREFIX)) {
             // Android SDK 7 drops a key it has no option for (OptionsContainerImpl.java:59-63).

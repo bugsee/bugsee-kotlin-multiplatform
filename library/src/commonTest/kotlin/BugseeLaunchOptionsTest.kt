@@ -154,15 +154,19 @@ class BugseeLaunchOptionsTest {
     }
 
     @Test
-    fun `a custom option that is not a string boolean or number is dropped`() {
+    fun `a custom option that is not a string boolean or finite number is dropped`() {
         val options = BugseeLaunchOptions(mapOf("customEnum" to BugseeFrameRate.High, "customList" to listOf(1), "custom" to "value"))
         options.setCustomOption("customObject", Any())
+        options.setCustomOption("customNaN", Double.NaN)
+        options.setCustomOption("customInfinity", Float.POSITIVE_INFINITY)
 
         val map = options.toMap()
 
         assertFalse("customEnum" in map)
         assertFalse("customList" in map)
         assertFalse("customObject" in map)
+        assertFalse("customNaN" in map)
+        assertFalse("customInfinity" in map)
         assertEquals("value", map["custom"])
     }
 

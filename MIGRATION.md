@@ -158,9 +158,9 @@
 0.1.x handed these values to the native SDK unchanged, so which types were kept depended on the SDK
 and the platform. 0.2.0 converts them the same way on both platforms before the SDK gets them:
 
-- `setAttribute` takes a String, a Boolean or a number. A value of another type, a collection
-  included, is not set, and an error is logged. Byte, Short, UByte and UShort values are stored as
-  Int, UInt and ULong values as Long.
+- `setAttribute` takes a String, a Boolean or a finite number. A value of another type, a
+  collection included, and NaN or infinity are not set, and an error is logged. Byte, Short, UByte
+  and UShort values are stored as Int, UInt and ULong values as Long.
 - On Android a `Set<String>` attribute is not set either, although Android SDK 7 stores one: the
   rule is the same on both platforms.
 - `trace` values, `event` params and report attributes (`BugseeExtendedReport.setAttribute`) take
@@ -171,13 +171,17 @@ and the platform. 0.2.0 converts them the same way on both platforms before the 
   - on Android a `BigDecimal` or a `BigInteger` is recorded as an exact number;
   - any other value, such as an enum or a data class, and a map key that is not a String, are
     recorded as their `toString()`, taken during the call;
+  - NaN and infinity are recorded as text, `NaN`, `Infinity` or `-Infinity`: JSON has no such
+    numbers, and the SDKs would write them differently (iOS SDK 7.1.0 as null);
   - on Android an enum is recorded as its name, as on iOS: Android SDK 7 records an enum passed to
     it as its ordinal.
 - A custom launch option (`setCustomOption`, or an unknown key in the `Map` overload of `launch`)
-  that is not a String, a Boolean or a number is dropped, and an error is logged.
-- On Android the SDK stores a Double attribute as a Float. On iOS the SDK records a Boolean in a
-  trace value, an event param or a report as `1` or `0`, and `getAttribute` returns a Boolean
-  attribute as a Byte, `1` or `0`.
+  that is not a String, a Boolean or a finite number is dropped, and an error is logged: given a
+  NaN or infinite launch option, iOS SDK 7.1.0 does not initialize the session.
+- On Android the SDK stores a Double attribute as a Float: it does not store a Double of
+  `Float.MAX_VALUE` or more, and saves one below `-Float.MAX_VALUE` as `-Infinity`. On iOS the SDK
+  records a Boolean in a trace value, an event param or a report as `1` or `0`, and
+  `getAttribute` returns a Boolean attribute as a Byte, `1` or `0`.
 
 ## Network filter and redaction
 

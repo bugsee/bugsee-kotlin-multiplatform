@@ -76,7 +76,7 @@ public expect class BugseeExtendedReport {
     /**
      * Sets the report attribute [name] to [value], stored as [Bugsee.trace] records a value: arrays
      * and collections as lists, dates as ISO 8601 strings, and any other value that is not a String,
-     * a Boolean, a number or a map as its `toString()`. Arrays and collections are copied.
+     * a Boolean, a finite number or a map as its `toString()`. Arrays and collections are copied.
      *
      * On iOS the SDK writes a Boolean into the report as `1` or `0`.
      */

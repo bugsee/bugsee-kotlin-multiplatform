@@ -10,6 +10,14 @@ import kotlin.time.Instant
  * unsigned number that fits in a Long. Byte, Short, UByte and UShort are passed as Int, UInt and
  * ULong as Long: the Android SDK keeps an Int attribute but drops a Byte or a Short.
  *
+ * A Float or a Double is a scalar only when it is finite: JSON has no NaN or infinity, and the SDKs
+ * write them differently. Given a NaN or infinite launch option, iOS SDK 7.1.0 sends the session
+ * request without a body (BGSJSONUtils.m returns nil), and the session is not initialized ("Session
+ * not initialized. - Body cannot be empty", seen on the simulator); in a report or a trace it writes
+ * them as null (BGSJSONWriter.m:204-207). Android SDK 7.6.0 writes them as the strings "NaN",
+ * "Infinity" and "-Infinity" (Writer.java, writeFloatingPoint). So a NaN or infinite trace value,
+ * event param or report attribute is passed as that text.
+ *
  * Global attributes and custom launch options take scalars only: the Android SDK stores nothing
  * else as an attribute. Trace values, event params and report attributes take any value: arrays,
  * collections and maps of values, at any depth, with null elements; any other value, and a map key
@@ -31,15 +39,11 @@ private const val TAG = "BugseeValues"
 
 /** The value of a global attribute; `null`, logged, when [value] is not a scalar. */
 internal fun attributeValue(name: String, value: Any): Any? =
-    sdkScalar(value) ?: null.also {
-        Logger.e(TAG, "setAttribute: ignoring '$name': a value of type ${typeName(value)} is not a String, Boolean or number")
-    }
+    sdkScalar(value) ?: null.also { Logger.e(TAG, "setAttribute: ignoring '$name': ${notScalar(value)}") }
 
 /** The value of a custom launch option; `null`, logged, when [value] is not a scalar. */
 internal fun customOptionValue(key: String, value: Any): Any? =
-    sdkScalar(value) ?: null.also {
-        Logger.e(TAG, "Ignoring launch option $key: a value of type ${typeName(value)} is not a String, Boolean or number")
-    }
+    sdkScalar(value) ?: null.also { Logger.e(TAG, "Ignoring launch option $key: ${notScalar(value)}") }
 
 /**
  * A trace value or a report attribute. A value of another type, or a map key that is not a String,
@@ -110,7 +114,9 @@ private fun elements(value: Any): Collection<*>? = when (value) {
 }
 
 private fun sdkScalar(value: Any): Any? = when (value) {
-    is String, is Boolean, is Int, is Long, is Float, is Double -> value
+    is String, is Boolean, is Int, is Long -> value
+    is Float -> value.takeIf { it.isFinite() }
+    is Double -> value.takeIf { it.isFinite() }
     is Byte -> value.toInt()
     is Short -> value.toInt()
     is UByte -> value.toInt()
@@ -118,6 +124,13 @@ private fun sdkScalar(value: Any): Any? = when (value) {
     is UInt -> value.toLong()
     is ULong -> if (value <= Long.MAX_VALUE.toULong()) value.toLong() else null
     else -> null
+}
+
+/** Why [value] is not a scalar, for the log. */
+private fun notScalar(value: Any): String = when (value) {
+    is Float, is Double -> "$value is not a finite number"
+    is ULong -> "$value is above Long.MAX_VALUE"
+    else -> "a value of type ${typeName(value)} is not a String, Boolean or number"
 }
 
 private fun describe(value: Any): String =
