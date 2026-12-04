@@ -10,8 +10,10 @@ import androidx.compose.ui.Modifier
  * (from `com.bugsee:bugsee-android-compose`, a dependency of this artifact), which the SDK finds
  * in the Compose tree on every frame. The protection survives [com.bugsee.kmp.Bugsee.stop] and
  * relaunches.
- * On iOS, an invisible [platform.UIKit.UIView] overlay is placed on top of the content
- * and registered via [com.bugsee.kmp.Bugsee.addSecureView].
+ * On iOS, an invisible `UIView` overlay is placed over the content, in the view that hosts the
+ * Compose content, and registered via [com.bugsee.kmp.Bugsee.addSecureView]. It moves with the
+ * content when UIKit moves the Compose view, as in a sheet presentation; while UIKit animates it,
+ * the SDK blurs or skips the frames.
  *
  * **Important (iOS):** [com.bugsee.kmp.Bugsee.launch] must be called before this composable
  * enters composition. Calling it from a platform entry point (e.g. iOS `AppDelegate`) is
