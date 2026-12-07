@@ -3,7 +3,7 @@ agp = "9.4.1"
 kotlin = "2.4.21"
 # iOS SDK the library links (SwiftPM package github.com/bugsee/spm) and whose option manifest
 # generates BugseeLaunchOptions.
-bugsee-ios = "7.1.0"
+bugsee-ios = "7.2.0"
 bugsee-android = "7.6.0"
 android-minSdk = "24"
 # The published modules. Since AGP 9 (android.aar.metadata.defaultMinCompileSdkToCompileSdk, on

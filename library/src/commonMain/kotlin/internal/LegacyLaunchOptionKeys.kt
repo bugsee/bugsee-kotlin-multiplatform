@@ -30,7 +30,7 @@ private val noReplacement = LegacyLaunchOptionKey(null, removed = true)
  *   SDK's `docs/migration-6.x-to-7.x.md`; `RememberUserDecisionForScreenCapture` and
  *   `CaptureVideoFullscreenRememberUserDecision` have the same description.
  * - The iOS SDK 6 keys that iOS SDK 7 still reads (`legacyKeyAliases`, `BugseeOptions.m:376-436`
- *   in iOS SDK 7.1.0) onto the option of the new key. The launch options also send the new key of
+ *   in iOS SDK 7.2.0) onto the option of the new key. The launch options also send the new key of
  *   every option with a default, after the custom options, and the SDK applies the keys in the
  *   order of the map, so the default replaced the old key's value. For an option without a default
  *   (`BuildTarget`, `BuildType`) the old key took effect, on iOS only. Its `endpoint` is not here:

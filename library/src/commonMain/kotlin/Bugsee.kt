@@ -396,15 +396,17 @@ public object Bugsee {
      *
      * The provider and the report fields filters ([setReportFieldsPreFilter],
      * [setReportFieldsPostFilter]) run on a background thread of the SDK, not the main thread, on
-     * both platforms: to touch the UI, hop to the main thread yourself.
+     * both platforms. To touch the UI, post that work to the main thread and return without waiting
+     * for it.
      * - On Android, only when the SDK cannot get its thread while it handles a crash does it call
      *   them on the thread that finishes the report, which can be the main thread.
-     * - On iOS they run one at a time for every report, so keep them short: one that blocks holds
-     *   back the others. For a report the running app raises, the SDK waits for them at most
+     * - On iOS, for a report the running app raises, they run one at a time across reports, so keep
+     *   them short: one that blocks holds back the others. The SDK waits for them at most
      *   30 seconds, then goes on without the changes they make later, and skips a call that could
      *   not start within that time. They also run for a hang, while the main thread is blocked: one
      *   that waits for the main thread then waits out its 30 seconds. For a report of a crash or an
-     *   abnormal exit, which iOS creates on the next launch, it waits at most about 3 seconds.
+     *   abnormal exit, which iOS creates on the next launch, they get about 3 seconds, and they can
+     *   run at the same time as the hooks of another report.
      *
      * Set the provider and the report fields filters before [launch]. The report of a crash in the
      * previous run is finished during the launch, with the hooks set at that moment; on Android the
