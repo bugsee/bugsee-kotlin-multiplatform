@@ -225,6 +225,20 @@ class BugseeInternalAndroidNativeCallsTest {
         sdk.verify { com.bugsee.library.Bugsee.upload(report) }
     }
 
+    @Test
+    fun `an extended report includes the video by default and is uploaded as it is with includeVideo false`() = withSdk { sdk, bugsee ->
+        val report = mock(Report::class.java)
+        val kmpReport = BugseeExtendedReport(report)
+        assertTrue(kmpReport.includeVideo)
+
+        kmpReport.includeVideo = false
+        bugsee.upload(kmpReport)
+
+        assertEquals(false, kmpReport.includeVideo)
+        // The Android SDK has no such setting: the report is uploaded as it is, with video.
+        sdk.verify { com.bugsee.library.Bugsee.upload(report) }
+    }
+
     // --- control, status, view hierarchy ---
 
     @Test

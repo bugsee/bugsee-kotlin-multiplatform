@@ -131,7 +131,6 @@
     ones you passed) instead of empty ones, and a field it leaves unchanged is kept;
   - the report dialog opens with the severity you pass or `reportingDefaultBugPriority` (High by
     default); 0.1.x always opened it at Medium.
-- `upload(..., includeVideo = false)` cannot be honored: iOS SDK 7 always includes video.
 - A Kotlin exception's causes are reported on iOS: the reason of a logged exception or a Kotlin
   crash lists them after the message, one `Caused by: <cause>` line each (up to 10). The stack
   frames are those of the exception itself, not of its causes.
@@ -141,8 +140,8 @@
   superclasses' and its own), and the iOS SDK titles a `logException` report with the first frame,
   so the title read `… at …kfun:kotlin.Throwable#<init>…`. A Kotlin crash's report is titled with
   the exception name only.
-- `logException(ex, options)` uses only `exceptionDomain` and `rules.skipFrames` on iOS, as on
-  Android. `labels`, `includeVideo = false` and custom merging rules are ignored.
+- `logException(ex, options)` uses only `exceptionDomain`, `rules.skipFrames` and `includeVideo` on
+  iOS. `labels` and custom merging rules are ignored, as on Android.
 - The Kotlin bindings of the native SDK moved from the package `cocoapods.Bugsee` to
   `swiftPMImport.com.bugsee.library`, and `com.bugsee.kmp.internal.ExceptionLoggingOptions` and the
   iOS `BugseeInternal.logFilterHandler` are removed. This matters only for code that calls the
@@ -246,6 +245,10 @@ Bugsee.createReport { report ->
 
 Until `onSet` runs, do not change the value you passed (a `Bitmap` or the `ByteArray`), and do not
 set the `screenshot` property of the same report.
+
+`BugseeExtendedReport.includeVideo` is new. On iOS, `false` leaves the video out of the report when
+it is uploaded, like `includeVideo = false` in `upload(...)` and `logException(ex, options)`. On
+Android the report always includes the video.
 
 ## User identifier
 

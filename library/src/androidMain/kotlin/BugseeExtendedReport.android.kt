@@ -114,6 +114,10 @@ public actual class BugseeExtendedReport internal constructor(
             underlyingReport.description = value
         }
 
+    // The Android SDK has no such setting; upload logs a debug message for false.
+    @Volatile
+    public actual var includeVideo: Boolean = true
+
     // Every value sdkValue returns on Android is Serializable: a String, a boxed number or Boolean, a
     // BigDecimal or a BigInteger, an ArrayList or a LinkedHashMap.
     public actual fun setAttribute(name: String, value: Any) {
