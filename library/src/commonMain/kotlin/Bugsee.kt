@@ -245,13 +245,14 @@ public object Bugsee {
     }
 
     // Exception logging methods
+    /** Files a report for the handled exception [ex]. On the iOS simulator the iOS SDK files nothing. */
     public fun logException(ex: Throwable) {
         bugseeInternal.logException(ex)
     }
 
     /**
      * Files a report for the handled exception [ex], with the per-call [options] of this report. On
-     * the iOS simulator and Mac Catalyst the iOS SDK files nothing.
+     * the iOS simulator the iOS SDK files nothing.
      */
     public fun logException(ex: Throwable, options: BugseeExceptionOptions) {
         bugseeInternal.logException(ex, options)
