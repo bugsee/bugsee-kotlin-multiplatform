@@ -2,7 +2,7 @@ package com.bugsee.kmp.sample.screens
 
 import androidx.compose.runtime.Composable
 import com.bugsee.kmp.Bugsee
-import com.bugsee.kmp.BugseeExceptionLoggingOptions
+import com.bugsee.kmp.BugseeExceptionOptions
 
 @Composable
 fun ExceptionsScreen(onBackClick: () -> Unit) {
@@ -21,11 +21,9 @@ fun ExceptionsScreen(onBackClick: () -> Unit) {
                 @Suppress("UNUSED_VARIABLE")
                 val len = (null as String?)!!.length
             } catch (ex: Exception) {
-                // Both SDKs read the domain, skipFrames and includeVideo; labels are ignored
-                // (labels can be added to a report in a report filter).
-                val options = BugseeExceptionLoggingOptions()
-                options.exceptionDomain = "KMPSampleDomain"
-                options.rules.skipFrames = 2
+                val options = BugseeExceptionOptions()
+                options.domain = "KMPSampleDomain"
+                options.skipFrames = 2
                 Bugsee.logException(ex, options)
             }
         }

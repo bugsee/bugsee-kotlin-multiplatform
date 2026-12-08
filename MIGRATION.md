@@ -91,8 +91,6 @@
 - `deleteCollectedDataOnDevice` still deletes everything, including unsent reports. Call it after
   `stop()`; on Android the callback receives `false` when a report is being uploaded at that
   moment (that report is kept).
-- `logException(ex, options)` uses only `exceptionDomain`, `rules.skipFrames` and `includeVideo`
-  on Android. `labels` and custom merging rules have no Android SDK 7 equivalent and are ignored.
 - Network event header values are stored as strings.
 - A report fields post-filter now uses the `BugseeReportFields` it returns.
 - The internal `endpoint` / `debug` custom options are now `com.bugsee.option.$$ENDPOINT` /
@@ -138,8 +136,6 @@
   superclasses' and its own), and the iOS SDK titles a `logException` report with the first frame,
   so the title read `… at …kfun:kotlin.Throwable#<init>…`. A Kotlin crash's report is titled with
   the exception name only.
-- `logException(ex, options)` uses only `exceptionDomain`, `rules.skipFrames` and `includeVideo` on
-  iOS. `labels` and custom merging rules are ignored, as on Android.
 - The Kotlin bindings of the native SDK moved from the package `cocoapods.Bugsee` to
   `swiftPMImport.com.bugsee.library`, and `com.bugsee.kmp.internal.ExceptionLoggingOptions` and the
   iOS `BugseeInternal.logFilterHandler` are removed. This matters only for code that calls the
@@ -249,7 +245,26 @@ Until `onSet` runs, do not change the value you passed (a `Bitmap` or the `ByteA
 set the `screenshot` property of the same report.
 
 `BugseeExtendedReport.includeVideo` is new: `false` leaves the video out of the report when it is
-uploaded, like `includeVideo = false` in `upload(...)` and `logException(ex, options)`.
+uploaded, like `BugseeReportOptions.includeVideo` (see [Report options](#report-options)).
+
+## Report options
+
+`upload(...)` and `logException(ex, options)` take the per-call options of the report they create
+as `BugseeReportOptions` and `BugseeExceptionOptions`, which mirror the per-call report options of
+the SDKs 7. The 0.1.x overloads still work, and are deprecated:
+
+| 0.1.x (deprecated) | 0.2.0 |
+|---|---|
+| `upload(summary, description, severity, labels, includeVideo)` | `upload(summary, description, severity, labels, BugseeReportOptions().apply { includeVideo = … })` |
+| `logException(ex, BugseeExceptionLoggingOptions)` | `logException(ex, BugseeExceptionOptions)` |
+| `exceptionDomain` | `domain` |
+| `rules.skipFrames` | `skipFrames` |
+| `includeVideo` | `includeVideo` |
+| `labels`, custom merging rules (`rules.setCustomOption`) | none: the SDKs 7 have no such options, so they are ignored (a debug message is logged for `labels`) |
+
+`logException(ex, null as BugseeExceptionLoggingOptions?)` logs the exception as `logException(ex)`
+does. To label a report, set its labels in a report fields filter (`setReportFieldsPreFilter` or
+`setReportFieldsPostFilter`).
 
 ## User identifier
 

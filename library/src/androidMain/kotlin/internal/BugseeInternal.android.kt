@@ -215,9 +215,9 @@ public actual class BugseeInternal {
         description: String,
         severity: BugseeSeverity,
         labels: List<String>?,
-        includeVideo: Boolean
+        options: BugseeReportOptions
     ) {
-        if (includeVideo) {
+        if (options.includeVideo) {
             upload(summary, description, severity, labels)
             return
         }
@@ -236,21 +236,8 @@ public actual class BugseeInternal {
         BugseeSDK.logException(ex)
     }
 
-    // Android SDK 7.7.0 reads the domain, skipFrames and includeVideo; labels and custom merging
-    // rules have no equivalent (labels can be added to the report in a report handler).
-    public actual fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
-        if (options == null) {
-            logException(ex)
-            return
-        }
-
-        if (options.labels != null) {
-            Logger.d(TAG, "logException: labels are not supported by the Android SDK — ignored")
-        }
-        BugseeSDK.logException(
-            ex,
-            sdkReportOptions(options.includeVideo, options.exceptionDomain, options.rules.skipFrames)
-        )
+    public actual fun logException(ex: Throwable, options: BugseeExceptionOptions) {
+        BugseeSDK.logException(ex, sdkReportOptions(options.includeVideo, options.domain, options.skipFrames))
     }
 
     // Privacy control methods

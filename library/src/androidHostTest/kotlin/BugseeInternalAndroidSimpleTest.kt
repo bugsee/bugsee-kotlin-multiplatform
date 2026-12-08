@@ -137,9 +137,9 @@ class BugseeInternalAndroidSimpleTest {
         bugseeInternal.upload(summary, description, severity)
         bugseeInternal.upload(summary, description, severity, labels)
         bugseeInternal.upload(summary, description, severity, null)
-        bugseeInternal.upload(summary, description, severity, labels, true)
-        bugseeInternal.upload(summary, description, severity, labels, false)
-        bugseeInternal.upload(summary, description, severity, null, true)
+        bugseeInternal.upload(summary, description, severity, labels, BugseeReportOptions())
+        bugseeInternal.upload(summary, description, severity, labels, BugseeReportOptions().apply { includeVideo = false })
+        bugseeInternal.upload(summary, description, severity, null, BugseeReportOptions())
         
         assertTrue(true, "All upload methods should complete successfully")
     }
@@ -151,13 +151,11 @@ class BugseeInternalAndroidSimpleTest {
         // Test exception logging methods - these should not throw exceptions
         bugseeInternal.logException(exception)
         
-        val options = BugseeExceptionLoggingOptions().apply {
-            exceptionDomain = "test.domain"
+        val options = BugseeExceptionOptions().apply {
+            domain = "test.domain"
             includeVideo = true
-            labels = arrayListOf("label1", "label2")
         }
         bugseeInternal.logException(exception, options)
-        bugseeInternal.logException(exception, null)
         
         assertTrue(true, "All exception logging methods should complete successfully")
     }
