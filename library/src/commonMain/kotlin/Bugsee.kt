@@ -119,8 +119,8 @@ public object Bugsee {
      * The options replace the current ones; they are not merged: an option you don't set takes its
      * default, not the value the running session has.
      *
-     * `false` means the relaunch did not happen, for example Bugsee is not launched, is still
-     * launching or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
+     * `false` means the relaunch did not happen, for example Bugsee is stopped, is still launching
+     * or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
      * another one is in progress joins it: [onComplete] gets that relaunch's result, and [options]
      * are ignored.
      *
@@ -447,8 +447,9 @@ public object Bugsee {
 
     // Status methods
     /**
-     * Returns `true` while Bugsee is launched, and `false` while it is stopped, launching or
-     * stopping.
+     * Returns whether Bugsee is launched: `false` while it is stopped, launching or stopping. The
+     * SDK launches in the background, so right after [launch] returns it is still `false`, until
+     * the launch completes.
      */
     public fun isLaunched(): Boolean {
         return bugseeInternal.isLaunched()
