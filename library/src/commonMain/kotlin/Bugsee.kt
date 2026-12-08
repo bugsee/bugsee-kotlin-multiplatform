@@ -446,6 +446,10 @@ public object Bugsee {
     }
 
     // Status methods
+    /**
+     * Returns `true` while Bugsee is launched, and `false` while it is stopped, launching or
+     * stopping.
+     */
     public fun isLaunched(): Boolean {
         return bugseeInternal.isLaunched()
     }
