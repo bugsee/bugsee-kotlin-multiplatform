@@ -30,7 +30,7 @@
     runs, fails with "You are using CocoaPods integration with SwiftPM dependencies". Move the
     shared module to direct integration before upgrading
     ([migration guide](https://kotl.in/cocoapods-to-swiftpm-migration)).
-- **Android: Bugsee SDK 7.6.0 and Bugsee Gradle plugin 4.x.** Apply `com.bugsee.android.gradle`
+- **Android: Bugsee SDK 7.7.0 and Bugsee Gradle plugin 4.x.** Apply `com.bugsee.android.gradle`
   (4.0.7 or newer) to your Android application module; plugin 3.x does not work with SDK 7.x.
 - **Android: `compileSdk` 35 or later in your app.** The library's AARs declare `minCompileSdk`
   35, so the build of an app module with a lower `compileSdk` fails in
@@ -225,12 +225,16 @@ bundle on iOS and passed it to the Android SDK as it was.
 
 ## Extended reports
 
-The SDKs 7 create no report while Bugsee is not launched (iOS SDK 7 also while it is launching),
-or when they cannot prepare one. `createReport(provider)` then does not call `provider` and logs a
-warning. To learn about it, use one of the new functions:
+The SDKs 7 create no report while `isLaunched()` is `false` (Bugsee is stopped, launching or
+stopping), or when they cannot prepare one. `createReport(provider)` then does not call `provider`
+and logs a warning. To learn about it, use one of the new functions:
 
 - `createReport(provider, onNotCreated)` calls `onNotCreated` instead of `provider`;
 - `createReportOrNull { report -> … }` passes `null` instead of a report.
+
+On Android `upload(report)` sends nothing while `isLaunched()` is `false` (Bugsee is stopped,
+launching or stopping), and the SDK logs a warning. That includes a report created before `stop()`
+and uploaded while Bugsee is stopped.
 
 `BugseeExtendedReport.setScreenshotAsync(screenshot, onSet)` is new. On Android the `screenshot`
 setter decodes the bytes, then encodes the image and writes it on the calling thread, which takes
@@ -319,7 +323,7 @@ add-on. Add `com.bugsee:bugsee-kotlin-multiplatform-feedback` (the same version 
 
 ## Launch options
 
-`BugseeLaunchOptions` is generated from the option manifests of the native SDKs (Android 7.6.0,
+`BugseeLaunchOptions` is generated from the option manifests of the native SDKs (Android 7.7.0,
 iOS 7.2.0) and follows the Android SDK 7 naming.
 
 - **Keys** are the shared SDK 7 keys (`com.bugsee.option.*`), available as constants on the new

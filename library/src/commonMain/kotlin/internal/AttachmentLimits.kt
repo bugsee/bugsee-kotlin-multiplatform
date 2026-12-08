@@ -3,7 +3,7 @@ package com.bugsee.kmp.internal
 /**
  * The largest attachment the native SDKs keep, in bytes: 3 MB (bugsee/specs#86). iOS:
  * `BGSReportMaxAttachmentBytes` (since iOS SDK 7.2.0); Android: `IssueReport.MAX_ATTACHMENT_BYTES`
- * (bugsee/bugsee-android#867). The wrapper checks it itself, so that it does not read or copy an
+ * (since Android SDK 7.7.0). The wrapper checks it itself, so that it does not read or copy an
  * attachment the SDK would drop.
  */
 internal const val MAX_ATTACHMENT_BYTES: Long = 3L * 1024 * 1024

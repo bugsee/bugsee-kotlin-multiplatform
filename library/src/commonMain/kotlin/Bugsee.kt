@@ -119,8 +119,8 @@ public object Bugsee {
      * The options replace the current ones; they are not merged: an option you don't set takes its
      * default, not the value the running session has.
      *
-     * `false` means the relaunch did not happen, for example Bugsee is not launched, is still
-     * launching or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
+     * `false` means the relaunch did not happen, for example Bugsee is stopped, is still launching
+     * or is stopping, its launch failed, or a [stop] cancelled it. A relaunch made while
      * another one is in progress joins it: [onComplete] gets that relaunch's result, and [options]
      * are ignored.
      *
@@ -446,6 +446,11 @@ public object Bugsee {
     }
 
     // Status methods
+    /**
+     * Returns whether Bugsee is launched: `false` while it is stopped, launching or stopping. The
+     * SDK launches in the background, so right after [launch] returns it is still `false`, until
+     * the launch completes.
+     */
     public fun isLaunched(): Boolean {
         return bugseeInternal.isLaunched()
     }
@@ -456,9 +461,9 @@ public object Bugsee {
      * and send it with [upload]. On both platforms the callbacks run on the main thread, always after
      * this call returns.
      *
-     * The SDK creates no report while Bugsee is not launched (on iOS also while it is launching),
-     * or when it cannot prepare one: then [provider] is not called and a warning is logged. Use the
-     * overload with `onNotCreated` or [createReportOrNull] to learn about it.
+     * The SDK creates no report while [isLaunched] is `false` (Bugsee is stopped, launching or
+     * stopping), or when it cannot prepare one: then [provider] is not called and a warning is
+     * logged. Use the overload with `onNotCreated` or [createReportOrNull] to learn about it.
      *
      * Upload every report you create: a report you don't upload is never sent. On Android the SDK
      * keeps it in memory until the app exits and deletes its data on the next launch. On iOS its
@@ -470,8 +475,8 @@ public object Bugsee {
 
     /**
      * Like [createReport], and calls [onNotCreated] instead of [provider] when the SDK creates no
-     * report: while Bugsee is not launched (on iOS also while it is launching), or when it cannot
-     * prepare one.
+     * report: while [isLaunched] is `false` (Bugsee is stopped, launching or stopping), or when it
+     * cannot prepare one.
      */
     public fun createReport(provider: BugseeExtendedReportProvider, onNotCreated: () -> Unit) {
         bugseeInternal.createReport(provider, onNotCreated)
@@ -479,13 +484,18 @@ public object Bugsee {
 
     /**
      * Like [createReport] with a single callback: [provider] gets the report, or `null` when the SDK
-     * creates none (while Bugsee is not launched, on iOS also while it is launching, or when it
-     * cannot prepare one).
+     * creates none: while [isLaunched] is `false` (Bugsee is stopped, launching or stopping), or
+     * when it cannot prepare one.
      */
     public fun createReportOrNull(provider: EventHandler<BugseeExtendedReport?>) {
         bugseeInternal.createReport(provider = { provider(it) }, onNotCreated = { provider(null) })
     }
 
+    /**
+     * Sends [report], a report from [createReport]. On Android it sends nothing while [isLaunched]
+     * is `false` (Bugsee is stopped, launching or stopping), and the SDK logs a warning. That
+     * includes a report created before [stop] and uploaded while Bugsee is stopped.
+     */
     public fun upload(report: BugseeExtendedReport) {
         bugseeInternal.upload(report)
     }
