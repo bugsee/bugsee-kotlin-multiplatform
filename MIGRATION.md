@@ -225,16 +225,16 @@ bundle on iOS and passed it to the Android SDK as it was.
 
 ## Extended reports
 
-The SDKs create no report while Bugsee is not launched or is still launching, or when they cannot
-prepare one. `createReport(provider)` then does not call `provider` and logs a warning. To learn
-about it, use one of the new functions:
+The SDKs 7 create no report while Bugsee is not launched, also while it is launching or stopping,
+or when they cannot prepare one. `createReport(provider)` then does not call `provider` and logs a
+warning. To learn about it, use one of the new functions:
 
 - `createReport(provider, onNotCreated)` calls `onNotCreated` instead of `provider`;
 - `createReportOrNull { report -> … }` passes `null` instead of a report.
 
 On Android `upload(report)` sends nothing while `isLaunched()` is `false`, also while Bugsee is
-launching or stopping, and the SDK logs a warning: a report created before `stop()` is not sent
-after it.
+launching or stopping, and the SDK logs a warning. That includes a report created before `stop()`
+and uploaded while Bugsee is stopped.
 
 `BugseeExtendedReport.setScreenshotAsync(screenshot, onSet)` is new. On Android the `screenshot`
 setter decodes the bytes, then encodes the image and writes it on the calling thread, which takes

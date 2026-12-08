@@ -125,6 +125,7 @@
   },
   "docs": {
     "com.bugsee.option.capture.logs.allsources": "Android SDK 7.7.0 accepts this option and ignores it.",
+    "com.bugsee.option.detect.exit.memory_limit": "Exits caused by the Android Memory Limiter (Android 17 and later), which kills an app that\nkeeps allocating past its memory limit. The SDK reports such an exit on the next launch, under\nthe domain `AppExit::MemoryLimit`, as a crash unless\n[BugseeOptions.DetectAndReportExitLowMemoryBackgroundAsError] applies. With `false` such an exit\nis not reported at all, not even as another kind of exit.",
     "com.bugsee.option.capture.logs.oslog": "iOS SDK 7.2.0 accepts this option and ignores it: it does not capture `os_log` output.",
     "com.bugsee.option.capture.crash-signals": "A bit set of [BugseeCrashSignals]: combine the constants with `or`. The default `128` is\n[BugseeCrashSignals.Default], which lets the SDK choose.",
     "com.bugsee.option.capture.network.default-sanitizer": "The SDK's built-in redaction of network events, [Bugsee.defaultNetworkSanitizer]. It runs only\nwhile no network filter is set: a filter set with [Bugsee.setNetworkEventFilter] turns it off\nwhatever this option says, and keeps it by calling [Bugsee.defaultNetworkSanitizer] itself."
