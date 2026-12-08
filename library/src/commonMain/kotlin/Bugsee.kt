@@ -395,16 +395,18 @@ public object Bugsee {
      * it with `null`. An attachment named like one the report already has is not added.
      *
      * The provider and the report fields filters ([setReportFieldsPreFilter],
-     * [setReportFieldsPostFilter]) run on these threads:
-     * - On Android, on a background thread of the SDK. Only when the SDK cannot get one while it
-     *   handles a crash does it call them on the thread that finishes the report, which can be the
-     *   main thread.
-     * - On iOS, on the main thread for a report the running app raises, so keep them short and do
-     *   not wait in them for work that needs the main thread. The SDK waits for them at most
-     *   30 seconds, then goes on without the changes they make later. It skips a call that the main
-     *   thread could not start within that time, for example during a hang. For a report of a crash
-     *   or an abnormal exit, which iOS creates on the next launch, it calls them off the main thread
-     *   and waits at most about 3 seconds.
+     * [setReportFieldsPostFilter]) run on a background thread of the SDK, not the main thread, on
+     * both platforms. To touch the UI, post that work to the main thread and return without waiting
+     * for it.
+     * - On Android, only when the SDK cannot get its thread while it handles a crash does it call
+     *   them on the thread that finishes the report, which can be the main thread.
+     * - On iOS, for a report the running app raises, they run one at a time across reports, so keep
+     *   them short: one that blocks holds back the others. The SDK waits for them at most
+     *   30 seconds, then goes on without the changes they make later, and skips a call that could
+     *   not start within that time. They also run for a hang, while the main thread is blocked: one
+     *   that waits for the main thread then waits out its 30 seconds. For a report of a crash or an
+     *   abnormal exit, which iOS creates on the next launch, they get about 3 seconds, and they can
+     *   run at the same time as the hooks of another report.
      *
      * Set the provider and the report fields filters before [launch]. The report of a crash in the
      * previous run is finished during the launch, with the hooks set at that moment; on Android the

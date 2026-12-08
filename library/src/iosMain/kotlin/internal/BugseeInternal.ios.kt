@@ -195,7 +195,9 @@ public actual class BugseeInternal {
     // inside that call, but calls its started block only once capture has started, later on the main
     // queue, so a hook installed from there would miss a Kotlin crash in between. The hook is
     // installed once per process, so an earlier launch that skipped it leaves it to a later launch or
-    // relaunch. It cannot be taken out: once installed, it hands every Kotlin crash to the SDK.
+    // relaunch. It cannot be taken out: once installed, it hands every Kotlin crash to the SDK,
+    // which files none while crash reporting is off for the run (after stop(), or a relaunch with
+    // detectAndReportCrash = false), since iOS SDK 7.2.0.
     private fun installKotlinCrashHook(options: BugseeLaunchOptions?) {
         if (shouldInstallUnhandledExceptionHook(options)) setBugseeUnhandledExceptionHook()
     }

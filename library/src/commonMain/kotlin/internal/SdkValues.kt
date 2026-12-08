@@ -12,7 +12,7 @@ import kotlin.time.Instant
  * ULong as Long: the Android SDK keeps an Int attribute but drops a Byte or a Short.
  *
  * A Float or a Double is a scalar only when it is finite: JSON has no NaN or infinity, and the SDKs
- * write them differently. Given a NaN or infinite launch option, iOS SDK 7.1.0 sends the session
+ * write them differently. Given a NaN or infinite launch option, iOS SDK 7.2.0 sends the session
  * request without a body (BGSJSONUtils.m returns nil), and the session is not initialized ("Session
  * not initialized. - Body cannot be empty", seen on the simulator); in a report or a trace it writes
  * them as null (BGSJSONWriter.m:204-207). Android SDK 7.6.0 writes them as the strings "NaN",

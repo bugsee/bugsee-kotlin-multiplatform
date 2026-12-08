@@ -2,7 +2,7 @@ package com.bugsee.kmp.internal
 
 /**
  * The largest attachment the native SDKs keep, in bytes: 3 MB (bugsee/specs#86). iOS:
- * `BGSReportMaxAttachmentBytes` (bugsee/bugsee-cocoa#354); Android: `IssueReport.MAX_ATTACHMENT_BYTES`
+ * `BGSReportMaxAttachmentBytes` (since iOS SDK 7.2.0); Android: `IssueReport.MAX_ATTACHMENT_BYTES`
  * (bugsee/bugsee-android#867). The wrapper checks it itself, so that it does not read or copy an
  * attachment the SDK would drop.
  */

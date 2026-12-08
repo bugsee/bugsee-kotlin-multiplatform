@@ -216,7 +216,7 @@ internal class BugseeIOSUtils {
         /**
          * Adds the provider's attachments to [report], skipping names already attached: the
          * report handler is not guaranteed to run once per report. An attachment past the report's
-         * limit is dropped by the SDK, which logs it to the console (since bugsee/bugsee-cocoa#354).
+         * limit is dropped by the SDK, which logs it to the console (since iOS SDK 7.2.0).
          */
         fun addProviderAttachments(
             attachments: List<BugseeAttachment>,

@@ -9,7 +9,7 @@
 - **Kotlin 2.4 or later in your project.** The library is built with Kotlin 2.4.21 and depends on
   `kotlin-stdlib` 2.4.21. Its iOS klibs carry metadata version 2.4.0, which older compilers cannot
   read; Android consumers on Kotlin 2.3 may work but are not supported.
-- **iOS: Bugsee SDK 7.1.0 through Swift Package Manager; CocoaPods is not supported.** iOS SDK 7
+- **iOS: Bugsee SDK 7.2.0 through Swift Package Manager; CocoaPods is not supported.** iOS SDK 7
   is published only as the Swift package `https://github.com/bugsee/spm`, not to CocoaPods, so
   remove `pod 'Bugsee'` from your Podfile. The library declares the package as a SwiftPM
   dependency (Kotlin SwiftPM import) and publishes it with the library, so you do not add Bugsee
@@ -124,6 +124,9 @@
   and the attachments provider run on the SDK 7 report handler, as on Android:
   - the filters run for every report (`logException`, `upload`, crashes), not only for the report
     dialog;
+  - they run on a background thread of the SDK, not the main thread, also for a hang report, and
+    one at a time for the reports the running app raises: a hook that touches UIKit must post that
+    work to the main thread and not wait for it (see `setReportAttachmentsProvider`);
   - the pre-filter receives the report's current fields (for `showReportDialog(summary, ...)`, the
     ones you passed) instead of empty ones, and a field it leaves unchanged is kept;
   - the report dialog opens with the severity you pass or `reportingDefaultBugPriority` (High by
@@ -173,12 +176,12 @@ and the platform. 0.2.0 converts them the same way on both platforms before the 
   - any other value, such as an enum or a data class, and a map key that is not a String, are
     recorded as their `toString()`, taken during the call;
   - NaN and infinity are recorded as text, `NaN`, `Infinity` or `-Infinity`: JSON has no such
-    numbers, and the SDKs would write them differently (iOS SDK 7.1.0 as null);
+    numbers, and the SDKs would write them differently (iOS SDK 7.2.0 as null);
   - on Android an enum is recorded as its name, as on iOS: Android SDK 7 records an enum passed to
     it as its ordinal.
 - A custom launch option (`setCustomOption`, or an unknown key in the `Map` overload of `launch`)
   that is not a String, a Boolean or a finite number is dropped, and an error is logged: given a
-  NaN or infinite launch option, iOS SDK 7.1.0 does not initialize the session.
+  NaN or infinite launch option, iOS SDK 7.2.0 does not initialize the session.
 - On Android the SDK stores a Double attribute as a Float: reports get the Float, and so does
   `getAttribute` after a restart. A Double that does not fit a Float would be dropped or become
   `-Infinity` or 0, so it is not set on either platform.
@@ -314,7 +317,7 @@ add-on. Add `com.bugsee:bugsee-kotlin-multiplatform-feedback` (the same version 
 ## Launch options
 
 `BugseeLaunchOptions` is generated from the option manifests of the native SDKs (Android 7.6.0,
-iOS 7.1.0) and follows the Android SDK 7 naming.
+iOS 7.2.0) and follows the Android SDK 7 naming.
 
 - **Keys** are the shared SDK 7 keys (`com.bugsee.option.*`), available as constants on the new
   `BugseeOptions` object. Use them with `setCustomOption` or the `Map` overload of `launch`.
@@ -398,7 +401,7 @@ Renamed properties:
 | `bugseeStyle` (iOS, `String`) | `reportingUIStyle` (`BugseeStyle`) |
 
 Unchanged names: `captureLogs`, `wifiOnlyUpload`, `maxDataSize`, `captureAVPlayer`, `captureOSLogs`,
-`captureDeviceAndNetworkNames` (now iOS only). iOS SDK 7.1.0 accepts `captureOSLogs` and ignores
+`captureDeviceAndNetworkNames` (now iOS only). iOS SDK 7.2.0 accepts `captureOSLogs` and ignores
 it: it does not capture `os_log` output.
 
 Removed without a direct replacement: `serviceMode` and `fallbackVideoMode` (Android; use
