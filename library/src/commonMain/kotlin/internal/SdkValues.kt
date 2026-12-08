@@ -15,7 +15,7 @@ import kotlin.time.Instant
  * write them differently. Given a NaN or infinite launch option, iOS SDK 7.2.0 sends the session
  * request without a body (BGSJSONUtils.m returns nil), and the session is not initialized ("Session
  * not initialized. - Body cannot be empty", seen on the simulator); in a report or a trace it writes
- * them as null (BGSJSONWriter.m:204-207). Android SDK 7.6.0 writes them as the strings "NaN",
+ * them as null (BGSJSONWriter.m:204-207). Android SDK 7.7.0 writes them as the strings "NaN",
  * "Infinity" and "-Infinity" (Writer.java, writeFloatingPoint). So a NaN or infinite trace value,
  * event param or report attribute is passed as that text.
  *
@@ -28,7 +28,7 @@ import kotlin.time.Instant
  * write values later on their own threads, and Kotlin/Native would hand the iOS SDK the app's
  * collection itself.
  *
- * A global attribute that is a Double must also fit a Float: Android SDK 7.6.0 saves a Double
+ * A global attribute that is a Double must also fit a Float: Android SDK 7.7.0 saves a Double
  * attribute as a Float (BugseeAttributes.java:174-180), and reports read the saved attributes
  * (toMap(), :214-217), as does getAttribute after a restart. It drops one of Float.MAX_VALUE or more
  * without a word, saves one below -Float.MAX_VALUE as -Float.MAX_VALUE or -Infinity, and one too

@@ -23,8 +23,8 @@ public actual class BugseeInternal {
                 "in the app's main process only, if the app keeps it), so the SDK looked for the application " +
                 "context itself; the \"Bugsee\" logcat tag says why the launch failed"
         private const val REPORT_NOT_CREATED =
-            "createReport: the SDK created no report (Bugsee is not launched, or the report could not be " +
-                "prepared); the provider is not called"
+            "createReport: the SDK created no report (Bugsee is not launched or still launching, or the " +
+                "report could not be prepared); the provider is not called"
     }
 
     // Registered before any launch, so every session carries the wrapper metadata (sdk.wrapper),
