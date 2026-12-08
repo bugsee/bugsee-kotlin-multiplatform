@@ -250,14 +250,17 @@ class BugseeInternalAndroidNativeCallsTest {
     @Test
     fun `includeVideo of an extended report is the SDK report's videoIncluded`() = withSdk { sdk, bugsee ->
         val report = mock(Report::class.java)
-        `when`(report.isVideoIncluded).thenReturn(true)
         val kmpReport = BugseeExtendedReport(report)
-        assertTrue(kmpReport.includeVideo)
-
-        kmpReport.includeVideo = false
-        verify(report).isVideoIncluded = false
         `when`(report.isVideoIncluded).thenReturn(false)
         assertFalse(kmpReport.includeVideo)
+        `when`(report.isVideoIncluded).thenReturn(true)
+        assertTrue(kmpReport.includeVideo)
+
+        // The stub still returns true, as the SDK does when it ignores a change after submit: the
+        // getter reads the SDK report, not a copy.
+        kmpReport.includeVideo = false
+        verify(report).isVideoIncluded = false
+        assertTrue(kmpReport.includeVideo)
 
         kmpReport.includeVideo = true
         verify(report).isVideoIncluded = true

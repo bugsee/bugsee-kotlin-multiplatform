@@ -114,8 +114,8 @@ public actual class BugseeExtendedReport internal constructor(
             underlyingReport.description = value
         }
 
-    // The SDK report's own flag (Android SDK 7.7.0). The SDK refuses a change once the report is
-    // submitted, with a warning in the log.
+    // The SDK report's own flag (Android SDK 7.7.0). The SDK ignores a change once the report is
+    // submitted.
     public actual var includeVideo: Boolean
         get() = underlyingReport.isVideoIncluded
         set(value) {
