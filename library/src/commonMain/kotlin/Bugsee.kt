@@ -230,17 +230,18 @@ public object Bugsee {
 
     /** Uploads a report with [BugseeReportOptions.includeVideo] set to [includeVideo]. */
     @Deprecated(
-        "Use upload(summary, description, severity, labels, options) with " +
-            "BugseeReportOptions().apply { includeVideo = ... }."
+        "Use upload(summary, description, severity, labels, options) with BugseeReportOptions.",
+        ReplaceWith(
+            "upload(summary, description, severity, labels, BugseeReportOptions().also { it.includeVideo = includeVideo })",
+            "com.bugsee.kmp.BugseeReportOptions"
+        )
     )
     public fun upload(summary: String,
                       description: String,
                       severity: BugseeSeverity,
                       labels: List<String>?,
                       includeVideo: Boolean) {
-        val options = BugseeReportOptions()
-        options.includeVideo = includeVideo
-        upload(summary, description, severity, labels, options)
+        upload(summary, description, severity, labels, BugseeReportOptions().also { it.includeVideo = includeVideo })
     }
 
     // Exception logging methods
@@ -248,7 +249,10 @@ public object Bugsee {
         bugseeInternal.logException(ex)
     }
 
-    /** Files a report for the handled exception [ex], with the per-call [options] of this report. */
+    /**
+     * Files a report for the handled exception [ex], with the per-call [options] of this report. On
+     * the iOS simulator and Mac Catalyst the iOS SDK files nothing.
+     */
     public fun logException(ex: Throwable, options: BugseeExceptionOptions) {
         bugseeInternal.logException(ex, options)
     }
@@ -257,7 +261,7 @@ public object Bugsee {
      * Files a report for [ex] with the [BugseeExceptionOptions] the SDKs can take from [options]
      * (see [BugseeExceptionLoggingOptions]). `null` logs it as [logException] without options does.
      */
-    @Deprecated("Use logException(ex, BugseeExceptionOptions).")
+    @Deprecated("Use logException(ex, BugseeExceptionOptions), or logException(ex) for null options.")
     @Suppress("DEPRECATION")
     public fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
         if (options == null) {

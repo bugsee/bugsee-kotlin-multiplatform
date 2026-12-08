@@ -250,21 +250,23 @@ uploaded, like `BugseeReportOptions.includeVideo` (see [Report options](#report-
 ## Report options
 
 `upload(...)` and `logException(ex, options)` take the per-call options of the report they create
-as `BugseeReportOptions` and `BugseeExceptionOptions`, which mirror the per-call report options of
-the SDKs 7. The 0.1.x overloads still work, and are deprecated:
+as `BugseeReportOptions` and `BugseeExceptionOptions`. They mirror the per-call report options of
+the SDKs 7: each class has only the options its call passes to the SDKs. The 0.1.x overloads still
+work, and are deprecated:
 
 | 0.1.x (deprecated) | 0.2.0 |
 |---|---|
-| `upload(summary, description, severity, labels, includeVideo)` | `upload(summary, description, severity, labels, BugseeReportOptions().apply { includeVideo = … })` |
+| `upload(summary, description, severity, labels, includeVideo)` | `upload(summary, description, severity, labels, BugseeReportOptions().also { it.includeVideo = includeVideo })` |
 | `logException(ex, BugseeExceptionLoggingOptions)` | `logException(ex, BugseeExceptionOptions)` |
 | `exceptionDomain` | `domain` |
 | `rules.skipFrames` | `skipFrames` |
 | `includeVideo` | `includeVideo` |
 | `labels`, custom merging rules (`rules.setCustomOption`) | none: the SDKs 7 have no such options, so they are ignored (a debug message is logged for `labels`) |
 
-`logException(ex, null as BugseeExceptionLoggingOptions?)` logs the exception as `logException(ex)`
-does. To label a report, set its labels in a report fields filter (`setReportFieldsPreFilter` or
-`setReportFieldsPostFilter`).
+`logException(ex, null)` still compiles and logs the exception as `logException(ex)` does. To label
+a report, set its labels in a report fields filter (`setReportFieldsPreFilter` or
+`setReportFieldsPostFilter`). The filter gets the report's fields, not the options of the call that
+created the report.
 
 ## User identifier
 
