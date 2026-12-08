@@ -74,6 +74,18 @@ public expect class BugseeExtendedReport {
     public var description: String?
 
     /**
+     * Whether the recorded video is uploaded with the report, `true` by default.
+     *
+     * On iOS, `false` leaves the video out when the report is passed to [Bugsee.upload]: the logs,
+     * network events, screenshot and attachments are kept, and the report marks the video as
+     * absent. The SDK reads it when the report is uploaded, so a change after [Bugsee.upload] has
+     * no effect. It applies to this report only: a later report whose video covers the same moments
+     * still includes them. On Android the report always includes the video: the Android SDK has no
+     * such setting, and [Bugsee.upload] logs a debug message for a report with `false`.
+     */
+    public var includeVideo: Boolean
+
+    /**
      * Sets the report attribute [name] to [value], stored as [Bugsee.trace] records a value: arrays
      * and collections as lists, dates as ISO 8601 strings, and any other value that is not a String,
      * a Boolean, a finite number or a map as its `toString()`. Arrays and collections are copied.

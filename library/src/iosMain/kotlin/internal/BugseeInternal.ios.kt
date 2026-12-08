@@ -296,7 +296,6 @@ public actual class BugseeInternal {
         BugseeSDK.uploadWithSummary(summary, description, severity.getLevelLong(), labels)
     }
 
-    // iOS SDK 7 reports always include video; includeVideo = false cannot be honored.
     public actual fun upload(
         summary: String,
         description: String,
@@ -304,11 +303,17 @@ public actual class BugseeInternal {
         labels: List<String>?,
         includeVideo: Boolean
     ) {
-        if (!includeVideo) {
-            Logger.d(TAG, "upload: includeVideo = false is not supported by the iOS SDK — video is included")
+        if (includeVideo) {
+            upload(summary, description, severity, labels)
+            return
         }
-
-        upload(summary, description, severity, labels)
+        BugseeSDK.uploadWithSummary(
+            summary,
+            description,
+            severity.getLevelLong(),
+            labels,
+            sdkReportOptions(includeVideo = false)
+        )
     }
 
     // Exception logging methods
@@ -316,18 +321,22 @@ public actual class BugseeInternal {
         BugseeSDK.logException(BugseeNSException(ex), null)
     }
 
-    // iOS SDK 7 reads only the domain and skipFrames, as on Android; labels, includeVideo and
-    // custom merging rules have no equivalent (labels can be added to the report in a report handler).
+    // iOS SDK 7 reads the domain, skipFrames and includeVideo; labels and custom merging rules have
+    // no equivalent (labels can be added to the report in a report handler).
     public actual fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
         if (options == null) {
             logException(ex)
             return
         }
 
-        if (options.labels != null || !options.includeVideo) {
-            Logger.d(TAG, "logException: labels and includeVideo are not supported by the iOS SDK — ignored")
+        if (options.labels != null) {
+            Logger.d(TAG, "logException: labels are not supported by the iOS SDK — ignored")
         }
-        BugseeSDK.logException(BugseeNSException(ex), options.exceptionDomain, options.rules.skipFrames.toLong(), null)
+        BugseeSDK.logException(
+            BugseeNSException(ex),
+            options = sdkReportOptions(options.includeVideo, options.exceptionDomain, options.rules.skipFrames),
+            completion = null
+        )
     }
 
     // Privacy control methods

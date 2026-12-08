@@ -79,6 +79,13 @@ public actual class BugseeExtendedReport internal constructor(
             underlyingReport.setDescription(value)
         }
 
+    // The SDK reads it in +uploadReport:.
+    public actual var includeVideo: Boolean
+        get() = underlyingReport.videoIncluded
+        set(value) {
+            underlyingReport.videoIncluded = value
+        }
+
     public actual fun setAttribute(name: String, value: Any) {
         underlyingReport.setAttribute(name, withValue = sdkValue(value))
     }

@@ -446,6 +446,9 @@ public actual class BugseeInternal {
     }
 
     public actual fun upload(report: BugseeExtendedReport) {
+        if (!report.includeVideo) {
+            Logger.d(TAG, "upload: includeVideo = false is not supported by the Android SDK — video is included")
+        }
         BugseeSDK.upload(report.underlyingReport)
     }
 
