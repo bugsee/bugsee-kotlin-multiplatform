@@ -4,6 +4,7 @@ import android.util.Log
 import android.view.View
 import androidx.fragment.app.Fragment
 import com.bugsee.kmp.BugseeExceptionLoggingOptions
+import com.bugsee.library.contracts.options.ReportOptions
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.mockito.ArgumentMatchers.any
@@ -34,7 +35,12 @@ class BugseeInternalAndroidSdkCallsTest {
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
             BugseeInternal().logException(exception, options)
 
-            sdk.verify { com.bugsee.library.Bugsee.logException(exception, "com.example.domain", 2) }
+            sdk.verify {
+                com.bugsee.library.Bugsee.logException(
+                    exception,
+                    hashMapOf<String, Any>(ReportOptions.Domain to "com.example.domain", ReportOptions.SkipFrames to 2)
+                )
+            }
         }
     }
 
@@ -45,7 +51,47 @@ class BugseeInternalAndroidSdkCallsTest {
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
             BugseeInternal().logException(exception, BugseeExceptionLoggingOptions())
 
-            sdk.verify { com.bugsee.library.Bugsee.logException(exception, null, 0) }
+            sdk.verify {
+                com.bugsee.library.Bugsee.logException(exception, hashMapOf<String, Any>(ReportOptions.SkipFrames to 0))
+            }
+        }
+    }
+
+    @Test
+    fun `logException with includeVideo false passes videoIncluded false`() {
+        val exception = IllegalStateException("test")
+        val options = BugseeExceptionLoggingOptions().apply {
+            exceptionDomain = "com.example.domain"
+            includeVideo = false
+        }
+
+        mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
+            BugseeInternal().logException(exception, options)
+
+            sdk.verify {
+                com.bugsee.library.Bugsee.logException(
+                    exception,
+                    hashMapOf<String, Any>(
+                        ReportOptions.Domain to "com.example.domain",
+                        ReportOptions.SkipFrames to 0,
+                        ReportOptions.VideoIncluded to false
+                    )
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `logException sends a negative skipFrames as 0`() {
+        val exception = IllegalStateException("test")
+        val options = BugseeExceptionLoggingOptions().apply { rules.skipFrames = -3 }
+
+        mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
+            BugseeInternal().logException(exception, options)
+
+            sdk.verify {
+                com.bugsee.library.Bugsee.logException(exception, hashMapOf<String, Any>(ReportOptions.SkipFrames to 0))
+            }
         }
     }
 

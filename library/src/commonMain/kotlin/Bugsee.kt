@@ -217,10 +217,9 @@ public object Bugsee {
     }
 
     /**
-     * Uploads a report as the overload without [includeVideo] does. On iOS, [includeVideo] `false`
-     * leaves the recorded video out of this report and keeps the rest of it, as
-     * [BugseeExtendedReport.includeVideo] does. On Android the report always includes the video,
-     * and a debug message is logged for `false`.
+     * Uploads a report as the overload without [includeVideo] does. [includeVideo] `false` leaves
+     * the recorded video out of this report and keeps the rest of it, as
+     * [BugseeExtendedReport.includeVideo] does.
      */
     public fun upload(summary: String,
                       description: String,

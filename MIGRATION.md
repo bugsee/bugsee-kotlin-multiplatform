@@ -88,13 +88,11 @@
 - `BugseeExtendedReport.screenshot` returns only an image you assigned to it; Android SDK 7
   exposes the captured screenshot asynchronously, so the getter no longer returns it.
 - `appearance.notificationTitleResId` is resolved to a string when you assign it.
-- `upload(..., includeVideo = false)` cannot be honored: Android SDK 7 always includes video.
 - `deleteCollectedDataOnDevice` still deletes everything, including unsent reports. Call it after
   `stop()`; on Android the callback receives `false` when a report is being uploaded at that
   moment (that report is kept).
-- `logException(ex, options)` uses only `exceptionDomain` and `rules.skipFrames` on Android.
-  `labels`, `includeVideo = false` and custom merging rules have no Android SDK 7 equivalent and
-  are ignored.
+- `logException(ex, options)` uses only `exceptionDomain`, `rules.skipFrames` and `includeVideo`
+  on Android. `labels` and custom merging rules have no Android SDK 7 equivalent and are ignored.
 - Network event header values are stored as strings.
 - A report fields post-filter now uses the `BugseeReportFields` it returns.
 - The internal `endpoint` / `debug` custom options are now `com.bugsee.option.$$ENDPOINT` /
@@ -250,9 +248,8 @@ Bugsee.createReport { report ->
 Until `onSet` runs, do not change the value you passed (a `Bitmap` or the `ByteArray`), and do not
 set the `screenshot` property of the same report.
 
-`BugseeExtendedReport.includeVideo` is new. On iOS, `false` leaves the video out of the report when
-it is uploaded, like `includeVideo = false` in `upload(...)` and `logException(ex, options)`. On
-Android the report always includes the video.
+`BugseeExtendedReport.includeVideo` is new: `false` leaves the video out of the report when it is
+uploaded, like `includeVideo = false` in `upload(...)` and `logException(ex, options)`.
 
 ## User identifier
 
