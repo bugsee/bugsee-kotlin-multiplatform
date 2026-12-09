@@ -263,8 +263,12 @@ work, and are deprecated:
 | `includeVideo` | `includeVideo` |
 | `labels`, custom merging rules (`rules.setCustomOption`) | none: the SDKs 7 have no such options, so they are ignored (a debug message is logged for `labels`) |
 
-`logException(ex, null)` still compiles and logs the exception as `logException(ex)` does. To label
-a report, set its labels in a report fields filter (`setReportFieldsPreFilter` or
+In Kotlin, `logException(ex, null)` still compiles, with a deprecation warning, and logs the
+exception as `logException(ex)` does. From Java, `Bugsee.INSTANCE.logException(ex, null)` no longer
+compiles, because a `null` literal matches both two-argument overloads. In either language, call
+`logException(ex)` instead.
+
+To label a report, set its labels in a report fields filter (`setReportFieldsPreFilter` or
 `setReportFieldsPostFilter`). The filter gets the report's fields, not the options of the call that
 created the report.
 

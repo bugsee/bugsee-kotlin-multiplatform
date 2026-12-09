@@ -49,11 +49,14 @@ public class BugseeExceptionLoggingOptions {
     }
 }
 
+// Logged under the tag of the platform BugseeInternal classes.
+private const val TAG = "BugseeInternal"
+
 /** The [BugseeExceptionOptions] the SDKs 7 can take from these 0.1.x options. */
 @Suppress("DEPRECATION")
 internal fun BugseeExceptionLoggingOptions.toExceptionOptions(): BugseeExceptionOptions {
     if (labels != null) {
-        Logger.d("Bugsee", "logException: labels are not supported by the native SDKs — ignored")
+        Logger.d(TAG, "logException: labels are not supported by the native SDKs — ignored")
     }
     val legacy = this
     return BugseeExceptionOptions().apply {

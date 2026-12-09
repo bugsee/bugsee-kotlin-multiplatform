@@ -102,7 +102,7 @@ class BugseeInternalAndroidSdkCallsTest {
         val exception = IllegalStateException("test")
 
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
-            Bugsee.logException(exception, null as BugseeExceptionLoggingOptions?)
+            Bugsee.logException(exception, null)
 
             sdk.verify { com.bugsee.library.Bugsee.logException(exception) }
             sdk.verify({ com.bugsee.library.Bugsee.logException(any(), any<Map<String, Any>>()) }, never())
