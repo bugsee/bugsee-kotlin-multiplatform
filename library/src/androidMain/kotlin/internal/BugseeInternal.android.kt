@@ -210,7 +210,6 @@ public actual class BugseeInternal {
         )
     }
 
-    // 7.x reports always include video; includeVideo = false cannot be honored.
     public actual fun upload(
         summary: String,
         description: String,
@@ -218,11 +217,17 @@ public actual class BugseeInternal {
         labels: List<String>?,
         includeVideo: Boolean
     ) {
-        if (!includeVideo) {
-            Logger.d(TAG, "upload: includeVideo = false is not supported by the Android SDK — video is included")
+        if (includeVideo) {
+            upload(summary, description, severity, labels)
+            return
         }
-
-        upload(summary, description, severity, labels)
+        BugseeSDK.upload(
+            summary,
+            description,
+            BugseeAndroidUtils.convertSeverity(severity),
+            labels?.let { ArrayList(it) },
+            sdkReportOptions(includeVideo = false)
+        )
     }
 
 
@@ -231,18 +236,21 @@ public actual class BugseeInternal {
         BugseeSDK.logException(ex)
     }
 
-    // SDK 7 reads only the domain and skipFrames; labels, includeVideo and custom merging rules
-    // have no Android equivalent (labels can be added to the report in a report handler).
+    // Android SDK 7.7.0 reads the domain, skipFrames and includeVideo; labels and custom merging
+    // rules have no equivalent (labels can be added to the report in a report handler).
     public actual fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
         if (options == null) {
             logException(ex)
             return
         }
 
-        if (options.labels != null || !options.includeVideo) {
-            Logger.d(TAG, "logException: labels and includeVideo are not supported by the Android SDK — ignored")
+        if (options.labels != null) {
+            Logger.d(TAG, "logException: labels are not supported by the Android SDK — ignored")
         }
-        BugseeSDK.logException(ex, options.exceptionDomain, options.rules.skipFrames)
+        BugseeSDK.logException(
+            ex,
+            sdkReportOptions(options.includeVideo, options.exceptionDomain, options.rules.skipFrames)
+        )
     }
 
     // Privacy control methods
@@ -446,9 +454,6 @@ public actual class BugseeInternal {
     }
 
     public actual fun upload(report: BugseeExtendedReport) {
-        if (!report.includeVideo) {
-            Logger.d(TAG, "upload: includeVideo = false is not supported by the Android SDK — video is included")
-        }
         BugseeSDK.upload(report.underlyingReport)
     }
 

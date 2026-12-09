@@ -114,9 +114,13 @@ public actual class BugseeExtendedReport internal constructor(
             underlyingReport.description = value
         }
 
-    // The Android SDK has no such setting; upload logs a debug message for false.
-    @Volatile
-    public actual var includeVideo: Boolean = true
+    // The SDK report's own flag (Android SDK 7.7.0). The SDK ignores a change once the report is
+    // submitted.
+    public actual var includeVideo: Boolean
+        get() = underlyingReport.isVideoIncluded
+        set(value) {
+            underlyingReport.isVideoIncluded = value
+        }
 
     // Every value sdkValue returns on Android is Serializable: a String, a boxed number or Boolean, a
     // BigDecimal or a BigInteger, an ArrayList or a LinkedHashMap.

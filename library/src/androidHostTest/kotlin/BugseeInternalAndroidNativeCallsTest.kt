@@ -8,6 +8,7 @@ import com.bugsee.kmp.BugseeSeverity
 import com.bugsee.kmp.applicationContext
 import com.bugsee.library.contracts.options.IssueSeverity
 import com.bugsee.library.contracts.options.LogLevel
+import com.bugsee.library.contracts.options.ReportOptions
 import com.bugsee.library.contracts.reporting.Report
 import org.junit.After
 import org.junit.Before
@@ -17,15 +18,19 @@ import org.mockito.ArgumentCaptor
 import org.mockito.ArgumentMatchers.any
 import org.mockito.ArgumentMatchers.anyString
 import org.mockito.ArgumentMatchers.eq
+import org.mockito.ArgumentMatchers.isNull
 import org.mockito.MockedStatic
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockStatic
 import org.mockito.Mockito.never
+import org.mockito.Mockito.verify
+import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.Serializable
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -198,22 +203,39 @@ class BugseeInternalAndroidNativeCallsTest {
         severities.keys.forEach { bugsee.upload("s ${it.name}", "d", it) }
         bugsee.upload("labelled", "d", BugseeSeverity.Critical, listOf("a"))
         bugsee.upload("no labels", "d", BugseeSeverity.Critical, null)
-        bugsee.upload("no video", "d", BugseeSeverity.Critical, listOf("v"), false)
 
         severities.forEach { (kmp, native) ->
             sdk.verify { com.bugsee.library.Bugsee.upload("s ${kmp.name}", "d", native) }
         }
         sdk.verify { com.bugsee.library.Bugsee.upload("labelled", "d", IssueSeverity.Critical, arrayListOf("a")) }
         sdk.verify { com.bugsee.library.Bugsee.upload("no labels", "d", IssueSeverity.Critical) }
-        // includeVideo = false cannot be honored: the report is uploaded with video.
-        sdk.verify { com.bugsee.library.Bugsee.upload("no video", "d", IssueSeverity.Critical, arrayListOf("v")) }
     }
 
     @Test
-    fun `upload with includeVideo and no labels uses the overload without labels`() = withSdk { sdk, bugsee ->
+    fun `upload with includeVideo true uses the overloads without options`() = withSdk { sdk, bugsee ->
+        bugsee.upload("labelled", "d", BugseeSeverity.High, listOf("a"), true)
         bugsee.upload("no labels", "d", BugseeSeverity.High, null, true)
 
+        sdk.verify { com.bugsee.library.Bugsee.upload("labelled", "d", IssueSeverity.High, arrayListOf("a")) }
         sdk.verify { com.bugsee.library.Bugsee.upload("no labels", "d", IssueSeverity.High) }
+        sdk.verify(
+            { com.bugsee.library.Bugsee.upload(anyString(), anyString(), any(), any(), any()) },
+            never()
+        )
+    }
+
+    @Test
+    fun `upload with includeVideo false passes videoIncluded false in the options`() = withSdk { sdk, bugsee ->
+        bugsee.upload("labelled", "d", BugseeSeverity.Critical, listOf("v"), false)
+        bugsee.upload("no labels", "d", BugseeSeverity.Critical, null, false)
+
+        val noVideo = hashMapOf<String, Any>(ReportOptions.VideoIncluded to false)
+        sdk.verify {
+            com.bugsee.library.Bugsee.upload("labelled", "d", IssueSeverity.Critical, arrayListOf("v"), noVideo)
+        }
+        sdk.verify {
+            com.bugsee.library.Bugsee.upload(eq("no labels"), eq("d"), eq(IssueSeverity.Critical), isNull(), eq(noVideo))
+        }
     }
 
     @Test
@@ -226,16 +248,24 @@ class BugseeInternalAndroidNativeCallsTest {
     }
 
     @Test
-    fun `an extended report includes the video by default and is uploaded as it is with includeVideo false`() = withSdk { sdk, bugsee ->
+    fun `includeVideo of an extended report is the SDK report's videoIncluded`() = withSdk { sdk, bugsee ->
         val report = mock(Report::class.java)
         val kmpReport = BugseeExtendedReport(report)
+        `when`(report.isVideoIncluded).thenReturn(false)
+        assertFalse(kmpReport.includeVideo)
+        `when`(report.isVideoIncluded).thenReturn(true)
         assertTrue(kmpReport.includeVideo)
 
+        // The stub still returns true, as the SDK does when it ignores a change after submit: the
+        // getter reads the SDK report, not a copy.
         kmpReport.includeVideo = false
-        bugsee.upload(kmpReport)
+        verify(report).isVideoIncluded = false
+        assertTrue(kmpReport.includeVideo)
 
-        assertEquals(false, kmpReport.includeVideo)
-        // The Android SDK has no such setting: the report is uploaded as it is, with video.
+        kmpReport.includeVideo = true
+        verify(report).isVideoIncluded = true
+
+        bugsee.upload(kmpReport)
         sdk.verify { com.bugsee.library.Bugsee.upload(report) }
     }
 
