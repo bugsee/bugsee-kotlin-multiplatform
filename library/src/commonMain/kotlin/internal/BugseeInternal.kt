@@ -2,7 +2,7 @@ package com.bugsee.kmp.internal
 
 import com.bugsee.kmp.BugseeAppearance
 import com.bugsee.kmp.BugseeAttachmentsProvider
-import com.bugsee.kmp.BugseeExceptionLoggingOptions
+import com.bugsee.kmp.BugseeExceptionOptions
 import com.bugsee.kmp.BugseeExtendedReport
 import com.bugsee.kmp.BugseeExtendedReportProvider
 import com.bugsee.kmp.BugseeLaunchOptions
@@ -13,6 +13,7 @@ import com.bugsee.kmp.BugseeNetworkFilter
 import com.bugsee.kmp.BugseeNetworkSanitizer
 import com.bugsee.kmp.BugseeReportFieldsFiller
 import com.bugsee.kmp.BugseeReportFieldsFilter
+import com.bugsee.kmp.BugseeReportOptions
 import com.bugsee.kmp.BugseeSecureRectangle
 import com.bugsee.kmp.BugseeSeverity
 import com.bugsee.kmp.EventHandler
@@ -66,12 +67,12 @@ public expect class BugseeInternal() {
 
     public fun upload(summary: String, description: String, severity: BugseeSeverity, labels: List<String>?)
 
-    public fun upload(summary: String, description: String, severity: BugseeSeverity, labels: List<String>?, includeVideo: Boolean)
+    public fun upload(summary: String, description: String, severity: BugseeSeverity, labels: List<String>?, options: BugseeReportOptions)
 
     // Exception logging methods
     public fun logException(ex: Throwable)
 
-    public fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?)
+    public fun logException(ex: Throwable, options: BugseeExceptionOptions)
 
     // Lifecycle methods
     public fun pause()

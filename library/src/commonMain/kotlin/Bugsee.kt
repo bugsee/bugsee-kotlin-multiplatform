@@ -217,25 +217,59 @@ public object Bugsee {
     }
 
     /**
-     * Uploads a report as the overload without [includeVideo] does. [includeVideo] `false` leaves
-     * the recorded video out of this report and keeps the rest of it, as
-     * [BugseeExtendedReport.includeVideo] does.
+     * Uploads a report as the overload without [options] does, with the per-call [options] of
+     * this report, such as [BugseeReportOptions.includeVideo].
      */
     public fun upload(summary: String,
                       description: String,
                       severity: BugseeSeverity,
                       labels: List<String>?,
+                      options: BugseeReportOptions) {
+        bugseeInternal.upload(summary, description, severity, labels, options)
+    }
+
+    /** Uploads a report with [BugseeReportOptions.includeVideo] set to [includeVideo]. */
+    @Deprecated(
+        "Use upload(summary, description, severity, labels, options) with BugseeReportOptions.",
+        ReplaceWith(
+            "upload(summary, description, severity, labels, BugseeReportOptions().also { it.includeVideo = includeVideo })",
+            "com.bugsee.kmp.BugseeReportOptions"
+        )
+    )
+    public fun upload(summary: String,
+                      description: String,
+                      severity: BugseeSeverity,
+                      labels: List<String>?,
                       includeVideo: Boolean) {
-        bugseeInternal.upload(summary, description, severity, labels, includeVideo)
+        upload(summary, description, severity, labels, BugseeReportOptions().also { it.includeVideo = includeVideo })
     }
 
     // Exception logging methods
+    /** Files a report for the handled exception [ex]. On the iOS simulator the iOS SDK files nothing. */
     public fun logException(ex: Throwable) {
         bugseeInternal.logException(ex)
     }
 
-    public fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
+    /**
+     * Files a report for the handled exception [ex], with the per-call [options] of this report. On
+     * the iOS simulator the iOS SDK files nothing.
+     */
+    public fun logException(ex: Throwable, options: BugseeExceptionOptions) {
         bugseeInternal.logException(ex, options)
+    }
+
+    /**
+     * Files a report for [ex] with the [BugseeExceptionOptions] the SDKs can take from [options]
+     * (see [BugseeExceptionLoggingOptions]). `null` logs it as [logException] without options does.
+     */
+    @Deprecated("Use logException(ex, BugseeExceptionOptions), or logException(ex) for null options.")
+    @Suppress("DEPRECATION")
+    public fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
+        if (options == null) {
+            logException(ex)
+            return
+        }
+        logException(ex, options.toExceptionOptions())
     }
 
     // Lifecycle methods

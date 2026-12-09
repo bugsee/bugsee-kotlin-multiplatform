@@ -1,9 +1,11 @@
 package com.bugsee.kmp.internal
 
+import com.bugsee.kmp.Bugsee
 import com.bugsee.kmp.BugseeExtendedReport
 import com.bugsee.kmp.BugseeLaunchOptions
 import com.bugsee.kmp.BugseeLogLevel
 import com.bugsee.kmp.BugseeOptions
+import com.bugsee.kmp.BugseeReportOptions
 import com.bugsee.kmp.BugseeSeverity
 import com.bugsee.kmp.applicationContext
 import com.bugsee.library.contracts.options.IssueSeverity
@@ -213,8 +215,8 @@ class BugseeInternalAndroidNativeCallsTest {
 
     @Test
     fun `upload with includeVideo true uses the overloads without options`() = withSdk { sdk, bugsee ->
-        bugsee.upload("labelled", "d", BugseeSeverity.High, listOf("a"), true)
-        bugsee.upload("no labels", "d", BugseeSeverity.High, null, true)
+        bugsee.upload("labelled", "d", BugseeSeverity.High, listOf("a"), BugseeReportOptions())
+        bugsee.upload("no labels", "d", BugseeSeverity.High, null, BugseeReportOptions())
 
         sdk.verify { com.bugsee.library.Bugsee.upload("labelled", "d", IssueSeverity.High, arrayListOf("a")) }
         sdk.verify { com.bugsee.library.Bugsee.upload("no labels", "d", IssueSeverity.High) }
@@ -226,8 +228,9 @@ class BugseeInternalAndroidNativeCallsTest {
 
     @Test
     fun `upload with includeVideo false passes videoIncluded false in the options`() = withSdk { sdk, bugsee ->
-        bugsee.upload("labelled", "d", BugseeSeverity.Critical, listOf("v"), false)
-        bugsee.upload("no labels", "d", BugseeSeverity.Critical, null, false)
+        val options = BugseeReportOptions().apply { includeVideo = false }
+        bugsee.upload("labelled", "d", BugseeSeverity.Critical, listOf("v"), options)
+        bugsee.upload("no labels", "d", BugseeSeverity.Critical, null, options)
 
         val noVideo = hashMapOf<String, Any>(ReportOptions.VideoIncluded to false)
         sdk.verify {
@@ -236,6 +239,21 @@ class BugseeInternalAndroidNativeCallsTest {
         sdk.verify {
             com.bugsee.library.Bugsee.upload(eq("no labels"), eq("d"), eq(IssueSeverity.Critical), isNull(), eq(noVideo))
         }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `deprecated upload with includeVideo passes the same options`() = withSdk { sdk, _ ->
+        Bugsee.upload("no video", "d", BugseeSeverity.Critical, listOf("v"), false)
+        Bugsee.upload("video", "d", BugseeSeverity.Critical, listOf("v"), true)
+
+        sdk.verify {
+            com.bugsee.library.Bugsee.upload(
+                "no video", "d", IssueSeverity.Critical, arrayListOf("v"),
+                hashMapOf<String, Any>(ReportOptions.VideoIncluded to false)
+            )
+        }
+        sdk.verify { com.bugsee.library.Bugsee.upload("video", "d", IssueSeverity.Critical, arrayListOf("v")) }
     }
 
     @Test

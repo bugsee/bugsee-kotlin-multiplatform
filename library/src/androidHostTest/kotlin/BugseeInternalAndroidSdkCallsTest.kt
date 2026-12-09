@@ -3,7 +3,9 @@ package com.bugsee.kmp.internal
 import android.util.Log
 import android.view.View
 import androidx.fragment.app.Fragment
+import com.bugsee.kmp.Bugsee
 import com.bugsee.kmp.BugseeExceptionLoggingOptions
+import com.bugsee.kmp.BugseeExceptionOptions
 import com.bugsee.library.contracts.options.ReportOptions
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,10 +28,9 @@ class BugseeInternalAndroidSdkCallsTest {
     @Test
     fun `logException with options passes domain and skipFrames`() {
         val exception = IllegalStateException("test")
-        val options = BugseeExceptionLoggingOptions().apply {
-            exceptionDomain = "com.example.domain"
-            rules.skipFrames = 2
-            labels = arrayListOf("ignored")
+        val options = BugseeExceptionOptions().apply {
+            domain = "com.example.domain"
+            skipFrames = 2
         }
 
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
@@ -49,7 +50,7 @@ class BugseeInternalAndroidSdkCallsTest {
         val exception = IllegalStateException("test")
 
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
-            BugseeInternal().logException(exception, BugseeExceptionLoggingOptions())
+            BugseeInternal().logException(exception, BugseeExceptionOptions())
 
             sdk.verify {
                 com.bugsee.library.Bugsee.logException(exception, hashMapOf<String, Any>(ReportOptions.SkipFrames to 0))
@@ -60,8 +61,8 @@ class BugseeInternalAndroidSdkCallsTest {
     @Test
     fun `logException with includeVideo false passes videoIncluded false`() {
         val exception = IllegalStateException("test")
-        val options = BugseeExceptionLoggingOptions().apply {
-            exceptionDomain = "com.example.domain"
+        val options = BugseeExceptionOptions().apply {
+            domain = "com.example.domain"
             includeVideo = false
         }
 
@@ -84,7 +85,7 @@ class BugseeInternalAndroidSdkCallsTest {
     @Test
     fun `logException sends a negative skipFrames as 0`() {
         val exception = IllegalStateException("test")
-        val options = BugseeExceptionLoggingOptions().apply { rules.skipFrames = -3 }
+        val options = BugseeExceptionOptions().apply { skipFrames = -3 }
 
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
             BugseeInternal().logException(exception, options)
@@ -95,14 +96,44 @@ class BugseeInternalAndroidSdkCallsTest {
         }
     }
 
+    @Suppress("DEPRECATION")
     @Test
-    fun `logException with null options uses the plain overload`() {
+    fun `deprecated logException with null options uses the plain overload`() {
         val exception = IllegalStateException("test")
 
         mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
-            BugseeInternal().logException(exception, null)
+            Bugsee.logException(exception, null)
 
             sdk.verify { com.bugsee.library.Bugsee.logException(exception) }
+            sdk.verify({ com.bugsee.library.Bugsee.logException(any(), any<Map<String, Any>>()) }, never())
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `deprecated logException passes the options the SDK reads from 0_1_x options`() {
+        val exception = IllegalStateException("test")
+        val options = BugseeExceptionLoggingOptions().apply {
+            exceptionDomain = "com.example.domain"
+            includeVideo = false
+            labels = arrayListOf("ignored")
+            rules.skipFrames = 2
+            rules.setCustomOption("ignored", 1)
+        }
+
+        mockStatic(com.bugsee.library.Bugsee::class.java).use { sdk ->
+            Bugsee.logException(exception, options)
+
+            sdk.verify {
+                com.bugsee.library.Bugsee.logException(
+                    exception,
+                    hashMapOf<String, Any>(
+                        ReportOptions.Domain to "com.example.domain",
+                        ReportOptions.SkipFrames to 2,
+                        ReportOptions.VideoIncluded to false
+                    )
+                )
+            }
         }
     }
 

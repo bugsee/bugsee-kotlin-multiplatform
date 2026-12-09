@@ -10,7 +10,7 @@ import com.bugsee.kmp.BugseeAttachmentsProvider
 import com.bugsee.kmp.BugseeDelegateWrapper
 import com.bugsee.kmp.BugseeReportHandlerWrapper
 import com.bugsee.kmp.BugseeWrapperAdapter
-import com.bugsee.kmp.BugseeExceptionLoggingOptions
+import com.bugsee.kmp.BugseeExceptionOptions
 import com.bugsee.kmp.BugseeExtendedReport
 import com.bugsee.kmp.BugseeExtendedReportProvider
 import com.bugsee.kmp.BugseeLaunchOptions
@@ -22,6 +22,7 @@ import com.bugsee.kmp.BugseeNetworkFilter
 import com.bugsee.kmp.BugseeNetworkSanitizer
 import com.bugsee.kmp.BugseeReportFieldsFiller
 import com.bugsee.kmp.BugseeReportFieldsFilter
+import com.bugsee.kmp.BugseeReportOptions
 import com.bugsee.kmp.BugseeSeverity
 import com.bugsee.kmp.EventHandler
 import com.bugsee.kmp.nsexception.*
@@ -301,9 +302,12 @@ public actual class BugseeInternal {
         description: String,
         severity: BugseeSeverity,
         labels: List<String>?,
-        includeVideo: Boolean
+        options: BugseeReportOptions
     ) {
-        if (includeVideo) {
+        // includeVideo is the only field of BugseeReportOptions, so at its default (true) the SDK
+        // call needs no options. A new field must be added to this check and to the
+        // sdkReportOptions call below.
+        if (options.includeVideo) {
             upload(summary, description, severity, labels)
             return
         }
@@ -312,7 +316,7 @@ public actual class BugseeInternal {
             description,
             severity.getLevelLong(),
             labels,
-            sdkReportOptions(includeVideo = false)
+            sdkReportOptions(includeVideo = options.includeVideo)
         )
     }
 
@@ -321,20 +325,10 @@ public actual class BugseeInternal {
         BugseeSDK.logException(BugseeNSException(ex), null)
     }
 
-    // iOS SDK 7 reads the domain, skipFrames and includeVideo; labels and custom merging rules have
-    // no equivalent (labels can be added to the report in a report handler).
-    public actual fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
-        if (options == null) {
-            logException(ex)
-            return
-        }
-
-        if (options.labels != null) {
-            Logger.d(TAG, "logException: labels are not supported by the iOS SDK — ignored")
-        }
+    public actual fun logException(ex: Throwable, options: BugseeExceptionOptions) {
         BugseeSDK.logException(
             BugseeNSException(ex),
-            options = sdkReportOptions(options.includeVideo, options.exceptionDomain, options.rules.skipFrames),
+            options = sdkReportOptions(options.includeVideo, options.domain, options.skipFrames),
             completion = null
         )
     }
