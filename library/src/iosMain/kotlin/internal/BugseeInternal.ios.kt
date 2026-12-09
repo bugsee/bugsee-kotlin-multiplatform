@@ -304,6 +304,9 @@ public actual class BugseeInternal {
         labels: List<String>?,
         options: BugseeReportOptions
     ) {
+        // includeVideo is the only field of BugseeReportOptions, so at its default (true) the SDK
+        // call needs no options. A new field must be added to this check and to the
+        // sdkReportOptions call below.
         if (options.includeVideo) {
             upload(summary, description, severity, labels)
             return
@@ -313,7 +316,7 @@ public actual class BugseeInternal {
             description,
             severity.getLevelLong(),
             labels,
-            sdkReportOptions(includeVideo = false)
+            sdkReportOptions(includeVideo = options.includeVideo)
         )
     }
 
