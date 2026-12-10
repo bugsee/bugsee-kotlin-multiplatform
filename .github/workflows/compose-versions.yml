@@ -9,8 +9,6 @@ name: Compose versions
 #
 # - pull requests that touch the catalog (a Compose Multiplatform bump), the walk, its tests or
 #   this check;
-# - every Monday, so a new Compose Multiplatform release is tested before apps move to it, with
-#   the newest published version (pre-releases too) on top;
 # - by hand, for chosen versions.
 #
 # No secrets are used here, so it is safe for pull requests from forks.
@@ -23,8 +21,6 @@ on:
       - library/src/iosTest/kotlin/ComposeViewHierarchyIosTest.kt
       - scripts/test-compose-versions.sh
       - .github/workflows/compose-versions.yml
-  schedule:
-    - cron: '0 6 * * 1'
   workflow_dispatch:
     inputs:
       versions:
@@ -53,12 +49,11 @@ jobs:
       - name: Test against Compose Multiplatform versions
         env:
           VERSIONS: ${{ inputs.versions }}
-          LATEST: ${{ github.event_name == 'schedule' && '--latest' || '' }}
         run: |
           set -euo pipefail
           # Word-split on purpose: VERSIONS is a space-separated list.
           # shellcheck disable=SC2086
-          bash ./scripts/test-compose-versions.sh $LATEST $VERSIONS
+          bash ./scripts/test-compose-versions.sh $VERSIONS
 
       # Failure-only with short retention, as in pr.yml.
       - name: Upload logs

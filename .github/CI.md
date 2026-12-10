@@ -8,7 +8,7 @@ repo's own `scripts/{build,test,deploy}.sh`, so CI and local runs stay identical
 | `pr.yml` | any PR (stacked PRs included) | — | `false` | `check-swiftpm-remote.sh` + `build.sh` + `test.sh all` |
 | `main.yml` | push to `main` / `nextgen`, manual | — | `false` | `build.sh` + `test.sh all` + `deploy.sh --local` (mavenLocal) |
 | `deploy-production.yml` | manual dispatch from `release` | `production` | `true` | `build.sh` + `test.sh all` + `deploy.sh --skip-tests` (publish + auto-release to Maven Central) |
-| `compose-versions.yml` | PRs touching the catalog or the Compose view hierarchy, Mondays, manual | — | — | `test-compose-versions.sh` (the iOS view hierarchy tests linked against several Compose Multiplatform versions) |
+| `compose-versions.yml` | PRs touching the catalog or the Compose view hierarchy, manual | — | — | `test-compose-versions.sh` (the iOS view hierarchy tests linked against several Compose Multiplatform versions) |
 
 `test.sh all` = Robolectric unit tests (`testAndroidHostTest` in every module with an
 `androidHostTest` source set) and iOS simulator tests for `:library`, `:library-protect` and
@@ -27,8 +27,6 @@ release since, read from Maven Central, so a new release is picked up without a 
 
 - **Pull requests** that touch `gradle/libs.versions.toml` (a Compose Multiplatform bump), the
   walk, its tests, the script or the workflow.
-- **Mondays at 06:00 UTC**, with the newest published version (pre-releases too) added
-  (`--latest`), so a release is tested before apps move to it.
 - **By hand** (*Run workflow*), with chosen versions.
 
 The job summary has one row per version: build, partial-linkage warnings in the library, the
