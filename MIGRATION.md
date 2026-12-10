@@ -118,7 +118,8 @@
     password and content type fields.
 
   Apps with native UI (Android views, UIKit, SwiftUI) do not need the artifact: the native SDKs
-  capture their hierarchy.
+  capture their hierarchy. On iOS, `bugsee-kotlin-multiplatform-protect` depends on it:
+  `BugseeProtect` marks its content secure in the tree.
 
   On Android nothing changes: the SDK walks Compose content by itself, with or without the
   artifact, and a tag names its node.

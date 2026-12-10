@@ -17,7 +17,7 @@ import androidx.compose.ui.Modifier
  *
  * In the view hierarchy the content keeps its structure, but its tags and test tags are not sent:
  * on Android the SDK withholds them under `bugseeSecure()`, on iOS the Compose walk of
- * `bugsee-kotlin-multiplatform-compose` does.
+ * `bugsee-kotlin-multiplatform-compose` does, which this artifact depends on there.
  *
  * **Important (iOS):** [com.bugsee.kmp.Bugsee.launch] must be called before this composable
  * enters composition. Calling it from a platform entry point (e.g. iOS `AppDelegate`) is

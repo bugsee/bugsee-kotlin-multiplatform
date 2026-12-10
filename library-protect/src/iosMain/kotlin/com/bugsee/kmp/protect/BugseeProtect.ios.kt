@@ -67,8 +67,10 @@ public actual fun BugseeProtect(
 
     Box(
         // The overlay hides the pixels; the view hierarchy walk cannot see it, so the content is
-        // also marked secure there (its tags are not sent).
-        modifier = modifier.bugseeSecureHierarchy().onGloballyPositioned { coordinates ->
+        // also marked secure there (its tags are not sent). Outside the app's modifier, so that a
+        // tag in it is inside the mark too: the markers-only fallback looks for it among a
+        // marker's outer nodes.
+        modifier = Modifier.bugseeSecureHierarchy().then(modifier).onGloballyPositioned { coordinates ->
             // Layout pixels are screen pixels, whatever LocalDensity an app provides.
             val scale = (hostView.window?.screen ?: UIScreen.mainScreen).scale
             val bounds = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)

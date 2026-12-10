@@ -40,6 +40,10 @@ class BugseeProtectViewHierarchyIosTest {
                         BugseeProtect {
                             BasicText("4111 1111 1111 1111", Modifier.testTag("card").bugseeTag("CardNumber"))
                         }
+                        // A tag on BugseeProtect itself is inside the mark too.
+                        BugseeProtect(modifier = Modifier.bugseeTag("CardForm")) {
+                            BasicText("12/30")
+                        }
                         BasicText("visible", Modifier.testTag("visible"))
                     }
                 }
@@ -52,6 +56,7 @@ class BugseeProtectViewHierarchyIosTest {
             assertTrue("\"bugsee_tag\":\"Screen\"" in tree, tree)
             assertTrue("\"secure\":true" in tree, tree)
             assertFalse("CardNumber" in tree, tree)
+            assertFalse("CardForm" in tree, tree)
             assertFalse("\"test_tag\":\"card\"" in tree, tree)
             assertFalse("4111" in tree, tree)
             assertTrue("\"test_tag\":\"visible\"" in tree, tree)

@@ -317,6 +317,30 @@ class ComposeViewHierarchyIosTest {
         }
 
     @Test
+    fun `a tag on the same element inside the secure mark is withheld in both trees`() =
+        runComposeUiTest {
+            // BugseeProtect(modifier = Modifier.bugseeTag(...)): the mark goes outside the app's
+            // modifier, so the tag is an inner node of the same LayoutNode.
+            setContent {
+                Column(Modifier.bugseeTag("Root")) {
+                    Box(Modifier.bugseeSecureHierarchy().then(Modifier.size(20.dp).bugseeTag("CardForm")))
+                }
+            }
+
+            val full = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+            ComposeViewHierarchy.treeAccess = Unlinked
+            val markers = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+
+            for (tree in listOf(full, markers)) {
+                val node = tree.single { it.props["bugsee_tag"] == "Root" }.subitems.single()
+                assertEquals(true, node.props["secure"], tree.options.toString())
+                assertNull(tree.firstOrNull { "CardForm" in it.props.values || it.className == "CardForm" })
+            }
+            assertEquals("layout_nodes", full.options["mode"])
+            assertEquals("markers", markers.options["mode"])
+        }
+
+    @Test
     fun `the capture installed for the SDK's vh request gives the fallback tree when internals do not link`() =
         runComposeUiTest {
             ComposeViewHierarchy.treeAccess = Unlinked
