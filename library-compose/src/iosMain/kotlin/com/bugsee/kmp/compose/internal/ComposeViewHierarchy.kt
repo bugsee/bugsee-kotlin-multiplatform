@@ -35,8 +35,10 @@ import kotlin.math.round
  * Node format follows the Android SDK's Compose nodes (class_name, id, bounds, bugsee_tag,
  * test_tag, role, secure, options.compose); bounds are UIWindow points, as the iOS SDK's native
  * nodes. No text is read or sent. A password field's subtree is `secure`: its structure is kept,
- * its tags are not, as on Android. The fallback has no semantics to tell a password field by; it
- * sends only marker tags, which the app wrote.
+ * its tags are not, as Android does for password fields. Android also treats `bugseeSecure()`
+ * (its BugseeProtect) and sensitive autofill content types as secure; this walk does not yet. The
+ * fallback has no semantics to tell a password field by; it sends only marker tags, which the app
+ * wrote.
  *
  * Main thread only: the SDK asks on the main thread, the thread Compose runs on.
  */
@@ -141,8 +143,8 @@ internal object ComposeViewHierarchy {
         }
 
         val config = treeAccess.semantics(layoutNode)
-        // A password field makes its subtree secure, as on Android (isNodeSecure): the SDK masks
-        // the field, and its tags must not describe it either.
+        // A password field makes its subtree secure, one of Android's rules (isNodeSecure): the SDK
+        // masks the field, and its tags must not describe it either.
         val secure = inheritedSecure || (config != null && SemanticsProperties.Password in config)
         val policyClass = treeAccess.measurePolicy(layoutNode)::class
         val policyName = policyClass.qualifiedName ?: policyClass.simpleName

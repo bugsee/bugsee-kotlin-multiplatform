@@ -114,10 +114,12 @@
     Dialog, which is a composition of its own;
   - a node is named by its tag, then by its semantics (Button, Text, TextField, ...), then by its
     layout (Column, Row, Box, ...); the text of Text and TextField is not captured, and a password
-    field's subtree is marked `secure` and sends no tags, as on Android;
+    field's subtree is marked `secure` and sends no tags or test tags. Android withholds them also
+    inside `BugseeProtect` (`bugseeSecure()`) and in fields with a sensitive autofill content type;
+    iOS does not yet, so there they are sent;
   - the tree reaches Compose internals. On a Compose Multiplatform version whose internals differ
     from the ones the artifact was built against, it holds only the tagged composables, with their
-    bounds and nesting.
+    bounds and nesting, and sends their tags inside password fields too.
 
   Apps with native UI (Android views, UIKit, SwiftUI) do not need the artifact: the native SDKs
   capture their hierarchy.
