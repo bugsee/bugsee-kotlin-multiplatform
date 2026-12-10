@@ -38,13 +38,13 @@ kotlin {
 
     // Built into iosApp by the embedAndSignAppleFrameworkForXcode build phase. Bugsee comes in
     // transitively from :library's SwiftPM dependency, through the linkage package in iosApp.
-    iosArm64 {
-        binaries.framework {
+    // Device and Apple-silicon simulator; the build phase picks the one Xcode builds for.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
         }
     }
-//    iosSimulatorArm64()
 
     sourceSets {
         androidMain.dependencies {
@@ -65,6 +65,7 @@ kotlin {
             implementation(project(":library"))
             implementation(project(":library-protect"))
             implementation(project(":library-feedback"))
+            implementation(project(":library-compose"))
             implementation(libs.ktor3.client.core)
             implementation(libs.ktor3.client.websockets)
             implementation(libs.kotlinx.coroutines.core)

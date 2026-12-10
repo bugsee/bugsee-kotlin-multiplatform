@@ -43,7 +43,8 @@
   Bugsee Gradle plugin does not see dependencies declared in Kotlin Multiplatform source sets, so
   add the extensions you need to your app yourself (for example
   `com.bugsee:bugsee-android-okhttp`, `com.bugsee:bugsee-android-compose`).
-  `bugsee-kotlin-multiplatform-protect` brings `bugsee-android-compose` with it.
+  `bugsee-kotlin-multiplatform-protect` and `bugsee-kotlin-multiplatform-compose` bring
+  `bugsee-android-compose` with them.
 - **Android: Ktor needs the Ktor extension only with an engine Bugsee does not capture.** The SDK
   captures Ktor's `Android` engine through its `HttpURLConnection` capture, and the `OkHttp`
   engine through `bugsee-android-okhttp` in the app. Do not install the Ktor extension on such a
@@ -97,6 +98,31 @@
   `com.bugsee.option.$$DEBUG` on Android.
 
 ## iOS behavior changes
+
+- Compose content is in the view hierarchy only with the new artifact
+  `com.bugsee:bugsee-kotlin-multiplatform-compose` (Compose Multiplatform 1.9.3 or later) and only
+  where you tag it with `Modifier.bugseeTag(name)` (`com.bugsee.kmp.compose`). iOS SDK 6, which
+  0.1.x used, read the accessibility elements Compose Multiplatform exposes; iOS SDK 7 does not,
+  and sees a Compose screen as one view. The artifact adds the Compose tree itself, for every
+  composition on screen that has at least one `bugseeTag`:
+  - tag the root of each screen, for example
+    `ComposeUIViewController { Box(Modifier.bugseeTag("App")) { App() } }`, and the content of each
+    Dialog, which is a composition of its own;
+  - a node is named by its tag, then by its semantics (Button, Text, TextField, ...), then by its
+    layout (Column, Row, Box, ...); the text of Text and TextField is not captured, and a password
+    field's subtree is marked `secure` and sends no tags or test tags. Android withholds them also
+    inside `BugseeProtect` (`bugseeSecure()`) and in fields with a sensitive autofill content type;
+    iOS does not yet, so there they are sent;
+  - the tree reaches Compose internals. On a Compose Multiplatform version whose internals differ
+    from the ones the artifact was built against, it holds only the tagged composables, with their
+    bounds and nesting, and sends their tags inside password fields too.
+
+  Apps with native UI (Android views, UIKit, SwiftUI) do not need the artifact: the native SDKs
+  capture their hierarchy.
+
+  On Android nothing changes: the SDK walks Compose content by itself, with or without the
+  artifact, and a tag names its node.
+  Android SDK 7.6.0 does not send the tags of a Dialog's content, which is a window of its own.
 
 - `pause()` / `resume()` map to the SDK 7 blackout API. The `Paused` / `Resumed` lifecycle events
   are reported when a blackout starts / ends. Stopping the SDK ends a blackout (`Resumed` is
