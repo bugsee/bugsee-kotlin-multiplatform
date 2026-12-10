@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.androidMultiplatformLibrary)
     // Only the Compose compiler: the Compose Multiplatform plugin would tie the Compose
-    // dependencies to the sample's version (see compose-multiplatform-protect in the catalog).
+    // dependencies to the sample's version (see compose-multiplatform-libraries in the catalog).
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.vanniktech.mavenPublish)
 }
@@ -62,9 +62,9 @@ kotlin {
                 // themselves to call Bugsee.launch(); the protect library does not re-export it.
                 implementation(project(":library"))
 
-                implementation(libs.compose.protect.runtime)
-                implementation(libs.compose.protect.foundation)
-                implementation(libs.compose.protect.ui)
+                implementation(libs.compose.lib.runtime)
+                implementation(libs.compose.lib.foundation)
+                implementation(libs.compose.lib.ui)
             }
         }
         androidMain {

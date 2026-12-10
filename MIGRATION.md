@@ -39,11 +39,14 @@
   declared no minimum, although Compose 1.9, which `bugsee-kotlin-multiplatform-protect` depends
   on, already required 35. This concerns only the SDK your app compiles against: `minSdk` stays
   24.
-- **Android: network and Compose extensions are not added automatically in KMP modules.** The
-  Bugsee Gradle plugin does not see dependencies declared in Kotlin Multiplatform source sets, so
-  add the extensions you need to your app yourself (for example
-  `com.bugsee:bugsee-android-okhttp`, `com.bugsee:bugsee-android-compose`).
-  `bugsee-kotlin-multiplatform-protect` brings `bugsee-android-compose` with it.
+- **Compose Multiplatform 1.9.3 or later.** The library now depends on Compose Multiplatform `ui`
+  1.9.3 for [`Modifier.bugseeTag`](#ios-behavior-changes), so an app on an older Compose is moved
+  onto 1.9.3, and an app without Compose gets `ui` and its dependencies. An app on a newer Compose
+  keeps its own version. On Android the library also brings `com.bugsee:bugsee-android-compose`.
+- **Android: network extensions are not added automatically in KMP modules.** The Bugsee Gradle
+  plugin does not see dependencies declared in Kotlin Multiplatform source sets, so add the
+  extensions you need to your app yourself (for example `com.bugsee:bugsee-android-okhttp`). The
+  Compose extension, `bugsee-android-compose`, comes with the library.
 - **Android: Ktor needs the Ktor extension only with an engine Bugsee does not capture.** The SDK
   captures Ktor's `Android` engine through its `HttpURLConnection` capture, and the `OkHttp`
   engine through `bugsee-android-okhttp` in the app. Do not install the Ktor extension on such a
@@ -101,6 +104,23 @@
   `com.bugsee.option.$$DEBUG` on Android.
 
 ## iOS behavior changes
+
+- Compose content is in the view hierarchy only where you tag it with `Modifier.bugseeTag(name)`.
+  iOS SDK 6, which 0.1.x used, read the accessibility elements Compose Multiplatform exposes;
+  iOS SDK 7 does not, and sees a Compose screen as one view. The library now adds the Compose tree
+  itself, for every composition on screen that has at least one `bugseeTag`:
+  - tag the root of each screen, for example
+    `ComposeUIViewController { Box(Modifier.bugseeTag("App")) { App() } }`, and the content of each
+    Dialog, which is a composition of its own;
+  - a node is named by its tag, then by its semantics (Button, Text, TextField, ...), then by its
+    layout (Column, Row, Box, ...); the text of Text and TextField is not captured, and a password
+    field's subtree is marked `secure` and sends no tags, as on Android;
+  - the tree reaches Compose internals. On a Compose Multiplatform version whose internals differ
+    from the ones the library was built against, it holds only the tagged composables, with their
+    bounds and nesting.
+
+  On Android nothing changes: the SDK walks Compose content by itself, and a tag names its node.
+  Android SDK 7.6.0 does not send the tags of a Dialog's content, which is a window of its own.
 
 - `pause()` / `resume()` map to the SDK 7 blackout API. The `Paused` / `Resumed` lifecycle events
   are reported when a blackout starts / ends. Stopping the SDK ends a blackout (`Resumed` is

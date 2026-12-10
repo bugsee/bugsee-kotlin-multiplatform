@@ -14,6 +14,10 @@ plugins {
     alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.vanniktech.mavenPublish)
     alias(libs.plugins.buildKonfig)
+    // The iOS Compose view hierarchy tests compose content (runComposeUiTest); without the plugin
+    // their lambdas would not be @Composable ones and would not link. The library's own code has
+    // no @Composable function.
+    alias(libs.plugins.composeCompiler)
 }
 
 // Maven coordinates for the published artifact:
@@ -101,7 +105,14 @@ kotlin {
     // as real devices.
     iosArm64()
     iosX64()
-    iosSimulatorArm64()
+    iosSimulatorArm64 {
+        // The Compose view hierarchy reaches compose-ui internals; a test binary linked against
+        // another Compose Multiplatform version (bugsee.test.composeVersion, below) reports what
+        // klib partial linkage could not link.
+        binaries.withType<org.jetbrains.kotlin.gradle.plugin.mpp.TestExecutable>().configureEach {
+            freeCompilerArgs += "-Xpartial-linkage-loglevel=WARNING"
+        }
+    }
 
     sourceSets {
         @OptIn(ExperimentalKotlinGradlePluginApi::class)
@@ -120,7 +131,9 @@ kotlin {
         commonMain {
             kotlin.srcDir(generateBugseeOptions)
             dependencies {
-                //put your multiplatform dependencies here
+                // Modifier.bugseeTag (the Compose view hierarchy): Modifier.Node classes only, no
+                // @Composable. The oldest supported version; apps resolve their own.
+                implementation(libs.compose.lib.ui)
             }
         }
         commonTest {
@@ -128,13 +141,24 @@ kotlin {
                 implementation(libs.kotlin.test)
             }
         }
+        iosTest {
+            dependencies {
+                // runComposeUiTest: a real Compose runtime for the view hierarchy tests.
+                implementation(libs.compose.lib.foundation)
+                implementation(libs.compose.lib.ui.test)
+            }
+        }
 
         androidMain {
             dependencies {
-                // Core SDK only. Network-client extensions (OkHttp, Ktor, Cronet, Compose) are
-                // added by the consumer app: the Bugsee Gradle plugin auto-adds them for plain
-                // Android app modules, but does not see dependencies declared in KMP source sets.
+                // The core SDK and its Compose extension. Network-client extensions (OkHttp, Ktor,
+                // Cronet) are added by the consumer app: the Bugsee Gradle plugin auto-adds them
+                // for plain Android app modules, but does not see dependencies declared in KMP
+                // source sets.
                 implementation(libs.bugsee.android)
+                // Modifier.bugseeTag on Android is the SDK's own: its Compose walker reads the
+                // SDK's BugseeTagKey.
+                implementation(libs.bugsee.android.compose)
             }
         }
         
@@ -268,6 +292,29 @@ mavenPublishing {
 
         scm {
             url = "https://bugsee.com/"
+        }
+    }
+}
+
+// The library is compiled against one Compose Multiplatform version, apps run another. With
+// -Pbugsee.test.composeVersion=<version> the iOS simulator tests are linked against that version
+// instead, so the Compose view hierarchy runs as it would in such an app:
+// scripts/test-compose-versions.sh. Only the groups versioned with Compose Multiplatform itself
+// are moved; the -internal groups (collection, annotation, ...) have their own versions and follow
+// from these.
+val composeVersionedGroups = setOf(
+    "org.jetbrains.compose.runtime",
+    "org.jetbrains.compose.ui",
+    "org.jetbrains.compose.foundation",
+    "org.jetbrains.compose.animation",
+)
+providers.gradleProperty("bugsee.test.composeVersion").orNull?.let { composeVersion ->
+    configurations.matching { it.name.startsWith("iosSimulatorArm64Test") }.configureEach {
+        resolutionStrategy.eachDependency {
+            if (requested.group in composeVersionedGroups) {
+                useVersion(composeVersion)
+                because("bugsee.test.composeVersion")
+            }
         }
     }
 }

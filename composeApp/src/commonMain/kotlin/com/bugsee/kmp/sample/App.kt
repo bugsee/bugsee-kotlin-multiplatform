@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bugsee.kmp.Bugsee
 import com.bugsee.kmp.BugseeSeverity
+import com.bugsee.kmp.bugseeTag
 import com.bugsee.kmp.feedback.BugseeFeedback
 import com.bugsee.kmp.protect.BugseeProtect
 import com.bugsee.kmp.sample.screens.*
@@ -53,6 +54,7 @@ sealed class Screen {
     data object ExtendedReports : Screen()
     data object CrashSignals : Screen()
     data object Appearance : Screen()
+    data object ViewHierarchy : Screen()
 }
 
 private const val TAG = "App.kt"
@@ -86,6 +88,9 @@ fun App() {
         }
 
         ModalNavigationDrawer(
+            // Names the screen in the view hierarchy; on iOS it is also what puts the Compose
+            // content into it (see ViewHierarchyScreen).
+            modifier = Modifier.bugseeTag("App"),
             drawerState = drawerState,
             drawerContent = {
                 DrawerContent(
@@ -119,6 +124,7 @@ fun App() {
                 Screen.ExtendedReports -> ExtendedReportsScreen(onBackClick = { currentScreen = Screen.Main })
                 Screen.CrashSignals -> CrashSignalsScreen(onBackClick = { currentScreen = Screen.Main })
                 Screen.Appearance -> AppearanceScreen(onBackClick = { currentScreen = Screen.Main })
+                Screen.ViewHierarchy -> ViewHierarchyScreen(onBackClick = { currentScreen = Screen.Main })
             }
         }
     }
@@ -134,7 +140,7 @@ private fun DrawerContent(onAction: () -> Unit) {
         AppLogger.d(TAG, message)
     }
 
-    ModalDrawerSheet {
+    ModalDrawerSheet(modifier = Modifier.bugseeTag("DrawerContent")) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -257,6 +263,7 @@ fun MainScreen(
 ) {
     Column(
         modifier = Modifier
+            .bugseeTag("MainScreen")
             .background(MaterialTheme.colorScheme.primaryContainer)
             .safeContentPadding()
             .fillMaxSize()
@@ -305,6 +312,7 @@ fun MainScreen(
                 CategoryButton("Advanced Network Tests") { onNavigate(Screen.AdvancedNetwork) }
                 CategoryButton("User Identifier Tests") { onNavigate(Screen.UserIdentifierTests) }
                 CategoryButton("WebSocket") { onNavigate(Screen.WebSocket) }
+                CategoryButton("View Hierarchy") { onNavigate(Screen.ViewHierarchy) }
             }
         }
 
