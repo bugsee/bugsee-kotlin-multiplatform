@@ -1,6 +1,6 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 
-package com.bugsee.kmp.internal.compose
+package com.bugsee.kmp.compose.internal
 
 import androidx.compose.ui.node.LayoutNode
 import androidx.compose.ui.node.requireOwner

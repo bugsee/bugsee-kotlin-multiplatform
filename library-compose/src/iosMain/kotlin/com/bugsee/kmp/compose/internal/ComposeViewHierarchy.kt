@@ -1,4 +1,4 @@
-package com.bugsee.kmp.internal.compose
+package com.bugsee.kmp.compose.internal
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsConfiguration
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.bugsee.kmp.internal.BugseeManagedHierarchy
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.useContents
@@ -21,8 +22,10 @@ import kotlin.math.round
 
 /**
  * Builds the "managed" view tree the iOS SDK asks the wrapper for ("vh") from the Compose content
- * on screen: every composition that has a [com.bugsee.kmp.bugseeTag] marker attached. Compose on
- * iOS draws into one UIView, so the SDK's own walk sees none of it.
+ * on screen: every composition that has a [com.bugsee.kmp.compose.bugseeTag] marker attached.
+ * Compose on iOS draws into one UIView, so the SDK's own walk sees none of it. The main library's
+ * wrapper adapter answers the request with [BugseeManagedHierarchy.capture], which [install]
+ * sets to [captureJson].
  *
  * - Full tree: the composition's LayoutNodes, through compose-ui internals ([ComposeTreeAccess]).
  *   Nodes are named by tag, semantics or layout, in the Android SDK's order.
@@ -54,6 +57,13 @@ internal object ComposeViewHierarchy {
 
     /** compose-ui internals; tests put a failing one here to exercise the fallback. */
     internal var treeAccess: ComposeTreeAccess = ComposeInternals
+
+    /** Puts [captureJson] where the wrapper adapter asks for the tree. Main thread, idempotent. */
+    fun install() {
+        if (BugseeManagedHierarchy.capture == null) {
+            BugseeManagedHierarchy.capture = ::captureJson
+        }
+    }
 
     fun captureJson(): String? = capture()?.toJson()
 

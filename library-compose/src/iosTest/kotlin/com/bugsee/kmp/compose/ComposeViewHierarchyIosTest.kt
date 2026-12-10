@@ -1,7 +1,7 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 @file:OptIn(ExperimentalTestApi::class)
 
-package com.bugsee.kmp
+package com.bugsee.kmp.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -28,20 +28,13 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import com.bugsee.kmp.internal.compose.BugseeTagNode
-import com.bugsee.kmp.internal.compose.BugseeTagRegistry
-import com.bugsee.kmp.internal.compose.ComposeInternals
-import com.bugsee.kmp.internal.compose.ComposeTreeAccess
-import com.bugsee.kmp.internal.compose.ComposeViewHierarchy
-import com.bugsee.kmp.internal.compose.VhNode
-import platform.Foundation.NSDate
-import platform.Foundation.NSRunLoop
-import platform.Foundation.NSThread
-import platform.Foundation.dateWithTimeIntervalSinceNow
-import platform.Foundation.runUntilDate
-import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
-import platform.darwin.dispatch_async
-import platform.darwin.dispatch_get_global_queue
+import com.bugsee.kmp.compose.internal.BugseeTagNode
+import com.bugsee.kmp.compose.internal.BugseeTagRegistry
+import com.bugsee.kmp.compose.internal.ComposeInternals
+import com.bugsee.kmp.compose.internal.ComposeTreeAccess
+import com.bugsee.kmp.compose.internal.ComposeViewHierarchy
+import com.bugsee.kmp.compose.internal.VhNode
+import com.bugsee.kmp.internal.BugseeManagedHierarchy
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,7 +56,6 @@ class ComposeViewHierarchyIosTest {
     @AfterTest
     fun restoreInternals() {
         ComposeViewHierarchy.treeAccess = ComposeInternals
-        viewHierarchyCapture = { ComposeViewHierarchy.captureJson() }
     }
 
     // ---- The full tree (compose-ui internals) ----
@@ -246,14 +238,12 @@ class ComposeViewHierarchyIosTest {
     }
 
     @Test
-    fun `the SDK's vh request is answered with the fallback tree when internals do not link`() =
+    fun `the capture installed for the SDK's vh request gives the fallback tree when internals do not link`() =
         runComposeUiTest {
             ComposeViewHierarchy.treeAccess = Unlinked
             setContent { Box(Modifier.size(20.dp).bugseeTag("Screen")) }
 
-            val answers = runOnIdle { requestViewHierarchy() }
-
-            val answer = assertNotNull(answers.single())
+            val answer = assertNotNull(runOnIdle { requestViewHierarchy() })
             assertTrue("\"mode\":\"markers\"" in answer, answer)
             assertTrue("\"bugsee_tag\":\"Screen\"" in answer, answer)
         }
@@ -261,7 +251,7 @@ class ComposeViewHierarchyIosTest {
     // ---- Whatever the Compose version: no crash, and some tree ----
 
     @Test
-    fun `the vh request never throws and is answered once`() = runComposeUiTest {
+    fun `the capture installed for the SDK's vh request answers with a tree`() = runComposeUiTest {
         setContent {
             Column(Modifier.bugseeTag("Screen")) {
                 BasicText("label")
@@ -269,9 +259,7 @@ class ComposeViewHierarchyIosTest {
             }
         }
 
-        val answers = runOnIdle { requestViewHierarchy() }
-
-        val answer = assertNotNull(answers.single())
+        val answer = assertNotNull(runOnIdle { requestViewHierarchy() })
         // Read by scripts/test-compose-versions.sh.
         val mode = Regex("\"mode\":\"(\\w+)\"").find(answer)?.groupValues?.get(1)
         val reason = Regex("\"fallback_reason\":\"([^\"]*)\"").find(answer)?.groupValues?.get(1)
@@ -280,50 +268,14 @@ class ComposeViewHierarchyIosTest {
         assertTrue("\"bugsee_tag\":\"Screen\"" in answer, answer)
     }
 
-    // ---- Nothing reaches the SDK as an exception ----
-
-    @Test
-    fun `a capture that throws past its fallback is answered once with nothing`() {
-        viewHierarchyCapture = { throw kotlin.internal.IrLinkageError("simulated: fallback failed too") }
-
-        assertEquals(listOf<String?>(null), requestViewHierarchy())
-    }
-
-    @Test
-    fun `a vh request off the main thread is answered once on the main thread`() {
-        assertTrue(NSThread.isMainThread, "the test runs on the main thread")
-        viewHierarchyCapture = { "{\"answeredOnMain\":${NSThread.isMainThread}}" }
-        val answers = mutableListOf<String?>()
-        val callback = object : platform.darwin.NSObject(),
-            swiftPMImport.com.bugsee.library.BGSDataRequestResultCallbackProtocol {
-            override fun onResult(data: String?) {
-                answers += data
-            }
-        }
-
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
-            BugseeWrapperAdapter().requestDataWithType("vh", callback)
-        }
-        // The answer is dispatched to the main queue: run the main run loop until it lands (5 s at most).
-        repeat(100) {
-            if (answers.isNotEmpty()) return@repeat
-            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.05))
-        }
-        NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.2))
-
-        assertEquals(listOf<String?>("{\"answeredOnMain\":true}"), answers)
-    }
-
-    private fun requestViewHierarchy(): List<String?> {
-        val answers = mutableListOf<String?>()
-        val callback = object : platform.darwin.NSObject(),
-            swiftPMImport.com.bugsee.library.BGSDataRequestResultCallbackProtocol {
-            override fun onResult(data: String?) {
-                answers += data
-            }
-        }
-        BugseeWrapperAdapter().requestDataWithType("vh", callback)
-        return answers
+    /**
+     * What the main library's wrapper adapter calls for the SDK's "vh" request: installed by the
+     * first marker attached. The adapter's own guarantees (catch-all, one answer, main thread) are
+     * tested in :library (BugseeWrapperAdapterIosTest).
+     */
+    private fun requestViewHierarchy(): String? {
+        val capture = assertNotNull(BugseeManagedHierarchy.capture, "installed by the first marker attached")
+        return capture()
     }
 
     /** compose-ui internals as klib partial linkage leaves them when they changed: every use throws. */

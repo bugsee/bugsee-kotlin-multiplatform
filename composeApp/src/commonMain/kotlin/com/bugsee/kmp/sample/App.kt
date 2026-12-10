@@ -32,7 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bugsee.kmp.Bugsee
 import com.bugsee.kmp.BugseeSeverity
-import com.bugsee.kmp.bugseeTag
+import com.bugsee.kmp.compose.bugseeTag
 import com.bugsee.kmp.feedback.BugseeFeedback
 import com.bugsee.kmp.protect.BugseeProtect
 import com.bugsee.kmp.sample.screens.*

@@ -1,11 +1,11 @@
 name: Compose versions
 
-# The iOS Compose view hierarchy reaches compose-ui internals, and the library is compiled against
-# the oldest Compose Multiplatform it supports (compose-multiplatform-libraries in the catalog),
-# while apps link it with their own. This runs ComposeViewHierarchyIosTest linked against each
-# version scripts/test-compose-versions.sh picks: the catalog's, and the latest patch of every
-# minor release since, read from Maven Central. A failing LayoutNode test there means a release
-# changed the internals: apps on it get the markers-only fallback until the library follows.
+# The iOS Compose view hierarchy (:library-compose) reaches compose-ui internals, and the module is
+# compiled against the oldest Compose Multiplatform it supports (compose-multiplatform-libraries in
+# the catalog), while apps link it with their own. This runs ComposeViewHierarchyIosTest linked
+# against each version scripts/test-compose-versions.sh picks: the catalog's, and the latest patch
+# of every minor release since, read from Maven Central. A failing LayoutNode test there means a
+# release changed the internals: apps on it get the markers-only fallback until the module follows.
 #
 # - pull requests that touch the catalog (a Compose Multiplatform bump), the walk, its tests or
 #   this check;
@@ -16,9 +16,7 @@ on:
   pull_request:
     paths:
       - gradle/libs.versions.toml
-      - library/build.gradle.kts
-      - library/src/iosMain/kotlin/internal/compose/**
-      - library/src/iosTest/kotlin/ComposeViewHierarchyIosTest.kt
+      - library-compose/**
       - scripts/test-compose-versions.sh
       - .github/workflows/compose-versions.yml
   workflow_dispatch:

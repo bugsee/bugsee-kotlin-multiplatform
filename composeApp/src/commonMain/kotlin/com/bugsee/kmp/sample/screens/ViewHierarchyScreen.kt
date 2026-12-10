@@ -32,7 +32,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.bugsee.kmp.Bugsee
-import com.bugsee.kmp.bugseeTag
+import com.bugsee.kmp.compose.bugseeTag
 
 /**
  * The usual controls for the view hierarchy capture, named with [bugseeTag]. Capture it with the

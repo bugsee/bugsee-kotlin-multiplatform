@@ -11,19 +11,19 @@ repo's own `scripts/{build,test,deploy}.sh`, so CI and local runs stay identical
 | `compose-versions.yml` | PRs touching the catalog or the Compose view hierarchy, manual | — | — | `test-compose-versions.sh` (the iOS view hierarchy tests linked against several Compose Multiplatform versions) |
 
 `test.sh all` = Robolectric unit tests (`testAndroidHostTest` in every module with an
-`androidHostTest` source set) and iOS simulator tests for `:library`, `:library-protect` and
-`:library-feedback`. `build.sh` assembles every published target, including the `iosArm64`
+`androidHostTest` source set) and iOS simulator tests for `:library`, `:library-protect`,
+`:library-feedback` and `:library-compose`. `build.sh` assembles every published target, including the `iosArm64`
 device slice that the simulator tests never compile, and the Android sample
 (`:androidApp:assembleDebug`).
 
 ## Compose versions
 
-The iOS Compose view hierarchy (`library/src/iosMain/kotlin/internal/compose/`) reaches
-compose-ui internals, and the library is compiled against the oldest Compose Multiplatform it
-supports (`compose-multiplatform-libraries` in the catalog), while apps link it with their own.
-`compose-versions.yml` runs `ComposeViewHierarchyIosTest` linked against each version
-`scripts/test-compose-versions.sh` picks: the catalog's, and the latest patch of every minor
-release since, read from Maven Central, so a new release is picked up without a change here.
+The iOS Compose view hierarchy (`:library-compose`) reaches compose-ui internals, and the module
+is compiled against the oldest Compose Multiplatform it supports (`compose-multiplatform-libraries`
+in the catalog), while apps link it with their own. `compose-versions.yml` runs
+`ComposeViewHierarchyIosTest` linked against each version `scripts/test-compose-versions.sh`
+picks: the catalog's, and the latest patch of every minor release since, read from Maven Central,
+so a new release is picked up without a change here.
 
 - **Pull requests** that touch `gradle/libs.versions.toml` (a Compose Multiplatform bump), the
   walk, its tests, the script or the workflow.
@@ -32,7 +32,7 @@ release since, read from Maven Central, so a new release is picked up without a 
 The job summary has one row per version: build, partial-linkage warnings in the library, the
 mode the tree was built in (`layout_nodes` or the `markers` fallback) and failed tests. A failed
 LayoutNode test with `markers` means that release changed the internals: apps on it get the
-markers-only tree until the library follows. The logs are uploaded on failure.
+markers-only tree until the module follows. The logs are uploaded on failure.
 
 ## Runners: GitHub-hosted, not the org Mac
 

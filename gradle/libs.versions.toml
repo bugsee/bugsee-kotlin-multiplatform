@@ -18,12 +18,12 @@ coroutines = "1.3.0"
 ktor3 = "3.6.1"
 # The Compose Multiplatform Gradle plugin and the sample.
 compose-multiplatform = "1.12.2"
-# What the published libraries (library, library-protect) compile against and declare in their
-# POMs: the oldest Compose they support. An app with a newer Compose gets its own version through
-# dependency resolution; raising this would move every consumer onto it (1.12 needs compileSdk 37
-# and AGP 9.1+, and publishes no iosX64, which the libraries still build). library reaches
-# compose-ui internals for the iOS view hierarchy: scripts/test-compose-versions.sh checks newer
-# versions against them.
+# What the published Compose libraries (library-protect, library-compose) compile against and
+# declare in their POMs: the oldest Compose they support. An app with a newer Compose gets its own
+# version through dependency resolution; raising this would move every consumer onto it (1.12
+# needs compileSdk 37 and AGP 9.1+, and publishes no iosX64, which the libraries still build).
+# library-compose reaches compose-ui internals for the iOS view hierarchy:
+# scripts/test-compose-versions.sh checks newer versions against them.
 compose-multiplatform-libraries = "1.9.3"
 # Compose Material 3 for Compose Multiplatform has its own versions; 1.9.0 is the one the
 # Compose Multiplatform 1.12 plugin maps compose.material3 to.

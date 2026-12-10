@@ -1,4 +1,4 @@
-package com.bugsee.kmp
+package com.bugsee.kmp.compose
 
 import androidx.compose.ui.Modifier
 import com.bugsee.library.compose.bugseeTag as sdkBugseeTag

@@ -65,6 +65,7 @@ kotlin {
             implementation(project(":library"))
             implementation(project(":library-protect"))
             implementation(project(":library-feedback"))
+            implementation(project(":library-compose"))
             implementation(libs.ktor3.client.core)
             implementation(libs.ktor3.client.websockets)
             implementation(libs.kotlinx.coroutines.core)

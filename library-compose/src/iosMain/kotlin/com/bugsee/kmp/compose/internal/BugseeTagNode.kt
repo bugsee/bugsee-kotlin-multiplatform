@@ -1,4 +1,4 @@
-package com.bugsee.kmp.internal.compose
+package com.bugsee.kmp.compose.internal
 
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -33,7 +33,9 @@ internal data class BugseeTagElement(val tag: String) : ModifierNodeElement<Bugs
  * The iOS marker. Public Compose API only:
  * - the tag goes into the node's semantics, where the LayoutNode walk reads it;
  * - attach/detach keep [BugseeTagRegistry] up to date, which is how the walk finds the
- *   compositions on screen (there is no public way from UIKit to a Compose root);
+ *   compositions on screen (there is no public way from UIKit to a Compose root); the first attach
+ *   also installs the walk where the wrapper adapter asks for the tree
+ *   ([ComposeViewHierarchy.install]);
  * - [TraversableNode] lets the markers-only fallback find a marker's nearest marked ancestor.
  */
 internal class BugseeTagNode(var tag: String) :
@@ -50,6 +52,7 @@ internal class BugseeTagNode(var tag: String) :
 
     override fun onAttach() {
         BugseeTagRegistry.attached += this
+        ComposeViewHierarchy.install()
     }
 
     override fun onDetach() {

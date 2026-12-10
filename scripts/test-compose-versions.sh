@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the iOS Compose view hierarchy tests (ComposeViewHierarchyIosTest) linked against several
-# Compose Multiplatform versions. The library is compiled against one version
+# Runs the iOS Compose view hierarchy tests (:library-compose ComposeViewHierarchyIosTest) linked
+# against several Compose Multiplatform versions. The module is compiled against one version
 # (compose-multiplatform-libraries in gradle/libs.versions.toml); an app links it with its own, and
 # the view hierarchy reaches compose-ui internals. For each version this reports:
 #   - linkage: what klib partial linkage could not link in the library (-Xpartial-linkage-loglevel)
@@ -72,8 +72,8 @@ if $list; then
   exit 0
 fi
 
-test_class="com.bugsee.kmp.ComposeViewHierarchyIosTest"
-results_dir="library/build/test-results/iosSimulatorArm64Test"
+test_class="com.bugsee.kmp.compose.ComposeViewHierarchyIosTest"
+results_dir="library-compose/build/test-results/iosSimulatorArm64Test"
 logs_dir="build/compose-versions"
 mkdir -p "$logs_dir"
 
@@ -84,7 +84,7 @@ for version in "${versions[@]}"; do
   log="$logs_dir/$version.log"
   echo "== Compose Multiplatform $version (log: $log)"
   rm -rf "$results_dir"
-  if ./gradlew :library:iosSimulatorArm64Test --tests "$test_class" \
+  if ./gradlew :library-compose:iosSimulatorArm64Test --tests "$test_class" \
       -Pbugsee.test.composeVersion="$version" >"$log" 2>&1; then
     build="ok"
   else
@@ -93,7 +93,7 @@ for version in "${versions[@]}"; do
   fi
 
   # Unlinked symbols used by the library itself (not by the test code).
-  linkage=$(grep -c "^w: <com.bugsee:library> " "$log" || true)
+  linkage=$(grep -c "^w: <com.bugsee:library-compose> " "$log" || true)
   xml=$(ls "$results_dir"/*.xml 2>/dev/null | head -1 || true)
   if [ -n "$xml" ]; then
     tests=$(grep -oE 'tests="[0-9]+"' "$xml" | head -1 | grep -oE '[0-9]+')
@@ -108,7 +108,7 @@ for version in "${versions[@]}"; do
   rows+=("| $version | $build | $linkage | ${mode:--} | $failed/$tests |")
   echo "   $line"
   if [ "$linkage" != "0" ]; then
-    grep "^w: <com.bugsee:library> " "$log" | sed 's/^/   /' | head -10
+    grep "^w: <com.bugsee:library-compose> " "$log" | sed 's/^/   /' | head -10
   fi
 done
 

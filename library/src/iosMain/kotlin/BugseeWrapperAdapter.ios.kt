@@ -1,15 +1,13 @@
 package com.bugsee.kmp
 
-import com.bugsee.kmp.internal.compose.ComposeViewHierarchy
+import com.bugsee.kmp.internal.BugseeInternalApi
+import com.bugsee.kmp.internal.BugseeManagedHierarchy
 import platform.Foundation.NSThread
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import swiftPMImport.com.bugsee.library.BGSDataRequestResultCallbackProtocol
 import swiftPMImport.com.bugsee.library.BugseeWrapperProtocol
-
-/** What answers the SDK's "vh" request. Tests substitute one that throws. */
-internal var viewHierarchyCapture: () -> String? = { ComposeViewHierarchy.captureJson() }
 
 /** The SDK's view hierarchy data type (BGSManagedHierarchyDataType; Android: ViewHierarchyBuilder). */
 private const val VIEW_HIERARCHY = "vh"
@@ -22,7 +20,8 @@ private const val VIEW_HIERARCHY = "vh"
  * adapter is registered.
  *
  * Only the metadata and the required data-request callback are implemented; the callback answers
- * the view hierarchy request ("vh") with the Compose tree on screen (ComposeViewHierarchy). The
+ * the view hierarchy request ("vh") with [BugseeManagedHierarchy.capture], which
+ * bugsee-kotlin-multiplatform-compose sets to the Compose tree on screen. The
  * optional parts of the protocol (report handler, lifecycle events, secure rectangles, data
  * channel) are not used, and the SDK checks for each before calling it.
  */
@@ -35,11 +34,12 @@ internal class BugseeWrapperAdapter : NSObject(), BugseeWrapperProtocol {
 
     override fun context(): Map<Any?, *> = mapOf("runtime" to BugseeWrapperInfo.runtime)
 
-    // The SDK asks a wrapper for data of its own runtime by type. "vh": the Compose tree on screen,
-    // see ComposeViewHierarchy. Nothing here may throw back into the SDK: a Kotlin exception that
-    // reaches Objective-C terminates the app. So the capture runs under a catch-all, whatever it
-    // throws (IrLinkageError when the app's Compose internals differ from the ones this library
-    // was compiled against, past the capture's own fallback), and the callback is answered once.
+    // The SDK asks a wrapper for data of its own runtime by type. "vh": the tree of the UI the SDK
+    // cannot look into, see BugseeManagedHierarchy. Nothing here may throw back into the SDK: a
+    // Kotlin exception that reaches Objective-C terminates the app. So the capture runs under a
+    // catch-all, whatever it throws (in bugsee-kotlin-multiplatform-compose, IrLinkageError when
+    // the app's Compose internals differ, past that module's own fallback), and the callback is
+    // answered once.
     override fun requestDataWithType(dataType: String, callback: BGSDataRequestResultCallbackProtocol) {
         if (dataType != VIEW_HIERARCHY) {
             callback.onResult(null)
@@ -54,9 +54,10 @@ internal class BugseeWrapperAdapter : NSObject(), BugseeWrapperProtocol {
         }
     }
 
+    @OptIn(BugseeInternalApi::class)
     private fun answerViewHierarchy(callback: BGSDataRequestResultCallbackProtocol) {
         val tree = try {
-            viewHierarchyCapture()
+            BugseeManagedHierarchy.capture?.invoke()
         } catch (t: Throwable) {
             null
         }

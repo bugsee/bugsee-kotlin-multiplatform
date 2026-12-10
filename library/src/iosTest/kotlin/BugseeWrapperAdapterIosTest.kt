@@ -1,18 +1,35 @@
 package com.bugsee.kmp
 
 import com.bugsee.kmp.internal.BugseeInternal
+import com.bugsee.kmp.internal.BugseeInternalApi
+import com.bugsee.kmp.internal.BugseeManagedHierarchy
 import kotlinx.cinterop.BetaInteropApi
 import platform.Foundation.NSClassFromString
+import platform.Foundation.NSDate
+import platform.Foundation.NSRunLoop
+import platform.Foundation.NSThread
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
 import platform.Foundation.NSSelectorFromString
 import platform.Foundation.valueForKey
+import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
 import platform.darwin.NSObject
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import swiftPMImport.com.bugsee.library.BGSDataRequestResultCallbackProtocol
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
+@OptIn(BugseeInternalApi::class)
 class BugseeWrapperAdapterIosTest {
+
+    @AfterTest
+    fun clearManagedHierarchy() {
+        BugseeManagedHierarchy.capture = null
+    }
 
     @Test
     fun `the adapter describes this library as the Android adapter does`() {
@@ -43,6 +60,57 @@ class BugseeWrapperAdapterIosTest {
     // adapter, and +[BGSEnvironment wrapperDictionary] builds the session's sdk.wrapper from it.
     // Each key is checked with respondsToSelector first: valueForKey on an unknown key raises an
     // Objective-C exception, which would end the whole test process instead of failing this test.
+
+    @Test
+    fun `a vh request is answered with the managed hierarchy and any other type without data`() {
+        BugseeManagedHierarchy.capture = { "{\"class_name\":\"Tree\"}" }
+
+        assertEquals(listOf<String?>("{\"class_name\":\"Tree\"}"), request("vh"))
+        assertEquals(listOf<String?>(null), request("something-else"))
+    }
+
+    @Test
+    fun `a capture that throws is answered once with nothing`() {
+        // An Error, as IrLinkageError is: the catch-all is not for exceptions only.
+        BugseeManagedHierarchy.capture = { throw Error("simulated: the capture failed") }
+
+        assertEquals(listOf<String?>(null), request("vh"))
+    }
+
+    @Test
+    fun `a vh request off the main thread is answered once on the main thread`() {
+        assertTrue(NSThread.isMainThread, "the test runs on the main thread")
+        BugseeManagedHierarchy.capture = { "{\"answeredOnMain\":${NSThread.isMainThread}}" }
+        val answers = mutableListOf<String?>()
+        val callback = object : NSObject(), BGSDataRequestResultCallbackProtocol {
+            override fun onResult(data: String?) {
+                answers += data
+            }
+        }
+
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+            BugseeWrapperAdapter().requestDataWithType("vh", callback)
+        }
+        // The answer is dispatched to the main queue: run the main run loop until it lands (5 s at most).
+        repeat(100) {
+            if (answers.isNotEmpty()) return@repeat
+            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.05))
+        }
+        NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.2))
+
+        assertEquals(listOf<String?>("{\"answeredOnMain\":true}"), answers)
+    }
+
+    private fun request(dataType: String): List<String?> {
+        val answers = mutableListOf<String?>()
+        val callback = object : NSObject(), BGSDataRequestResultCallbackProtocol {
+            override fun onResult(data: String?) {
+                answers += data
+            }
+        }
+        BugseeWrapperAdapter().requestDataWithType(dataType, callback)
+        return answers
+    }
 
     @Test
     fun `BugseeInternal registers its adapter with the SDK`() {

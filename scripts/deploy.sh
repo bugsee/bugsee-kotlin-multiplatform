@@ -99,7 +99,7 @@ else
 fi
 export RELEASE="$RELEASE_FLAG"
 
-MODULES=(":library" ":library-protect" ":library-feedback")
+MODULES=(":library" ":library-protect" ":library-feedback" ":library-compose")
 echo "RELEASE=$RELEASE_FLAG  ->  publishing $EFFECTIVE_VERSION for: ${MODULES[*]}"
 
 # ---------- credential sanity check (remote publish only) ----------
