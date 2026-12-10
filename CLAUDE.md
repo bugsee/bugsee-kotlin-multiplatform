@@ -42,8 +42,9 @@ XCODEPROJ_PATH="$PWD/iosApp/iosApp.xcodeproj" ./gradlew :composeApp:integrateEmb
 # Full test suite via script (auto-detects JDK 21/17)
 ./scripts/test.sh
 
-# iOS Compose view hierarchy tests linked against several Compose Multiplatform versions
-# (or pass versions: scripts/test-compose-versions.sh 1.13.0); per version: linkage warnings, mode, tests
+# iOS Compose view hierarchy tests linked against several Compose Multiplatform versions: the
+# catalog's and the latest patch of each minor since (Maven Central); --latest adds the newest
+# published one, --list prints them, or pass versions (scripts/test-compose-versions.sh 1.13.0)
 ./scripts/test-compose-versions.sh
 ```
 
@@ -109,7 +110,7 @@ Filters transform events in-place (return modified or null to suppress). Listene
 - `kotlin.mpp.enableCInteropCommonization=true`
 - Language opt-ins (iOS/native code): `kotlinx.cinterop.ExperimentalForeignApi`, `kotlinx.cinterop.UnsafeNumber`, `kotlin.experimental.ExperimentalNativeApi`
 - Publishing: Maven Central via `com.vanniktech:maven-publish` plugin (Sonatype Central Portal). Coordinates: `com.bugsee:bugsee-kotlin-multiplatform`, `com.bugsee:bugsee-kotlin-multiplatform-protect` and `com.bugsee:bugsee-kotlin-multiplatform-feedback`. Version sourced from `version.txt` (`-SNAPSHOT` appended unless `RELEASE=true`). Release via the **Deploy (production)** GitHub Actions workflow from the `release` branch (or `RELEASE=true ./scripts/deploy.sh` locally).
-- CI/CD: GitHub Actions on hosted `macos-26` runners with Xcode 26.4.1 pinned (Kotlin/Native 2.4.21's Xcode) — `pr.yml` (build + test, every PR), `main.yml` (build + test + mavenLocal publish on push to `main` / `nextgen`), `deploy-production.yml` (manual release). See `.github/CI.md`.
+- CI/CD: GitHub Actions on hosted `macos-26` runners with Xcode 26.4.1 pinned (Kotlin/Native 2.4.21's Xcode) — `pr.yml` (build + test, every PR), `main.yml` (build + test + mavenLocal publish on push to `main` / `nextgen`), `deploy-production.yml` (manual release), `compose-versions.yml` (`scripts/test-compose-versions.sh` on Compose Multiplatform bumps, view hierarchy changes and every Monday). See `.github/CI.md`.
 
 ## Testing
 
