@@ -1,5 +1,6 @@
 package com.bugsee.kmp.compose.internal
 
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.LayoutInfo
@@ -34,11 +35,12 @@ import kotlin.math.round
  *
  * Node format follows the Android SDK's Compose nodes (class_name, id, bounds, bugsee_tag,
  * test_tag, role, secure, options.compose); bounds are UIWindow points, as the iOS SDK's native
- * nodes. No text is read or sent. A password field's subtree is `secure`: its structure is kept,
- * its tags are not, as Android does for password fields. Android also treats `bugseeSecure()`
- * (its BugseeProtect) and sensitive autofill content types as secure; this walk does not yet. The
- * fallback has no semantics to tell a password field by; it sends only marker tags, which the app
- * wrote.
+ * nodes. No text is read or sent. A secure node's subtree keeps its structure but not its tags, by
+ * the Android SDK's rule (isNodeSecure): a password field, a field with a sensitive autofill
+ * content type, or content marked with [com.bugsee.kmp.compose.bugseeSecureHierarchy] (iOS
+ * `BugseeProtect`). The fallback has no semantics: it withholds the tags of markers inside
+ * `BugseeProtect`, which it finds through public API, but cannot tell a password or content type
+ * field.
  *
  * Main thread only: the SDK asks on the main thread, the thread Compose runs on.
  */
@@ -143,9 +145,10 @@ internal object ComposeViewHierarchy {
         }
 
         val config = treeAccess.semantics(layoutNode)
-        // A password field makes its subtree secure, one of Android's rules (isNodeSecure): the SDK
-        // masks the field, and its tags must not describe it either.
-        val secure = inheritedSecure || (config != null && SemanticsProperties.Password in config)
+        // A secure node makes its subtree secure, by the Android SDK's rule (isNodeSecure): the SDK
+        // masks it, and its tags must not describe it either.
+        val marksSecure = config != null && isSecure(config)
+        val secure = inheritedSecure || marksSecure
         val policyClass = treeAccess.measurePolicy(layoutNode)::class
         val policyName = policyClass.qualifiedName ?: policyClass.simpleName
         // A node is named by its semantics only when they say what it is. Semantics that only
@@ -154,9 +157,11 @@ internal object ComposeViewHierarchy {
         val semanticName = config?.let { nameFromSemantics(it, withholdTags = secure) }
             ?.takeIf { it != UNKNOWN }
         val hasTestTag = !secure && config?.contains(SemanticsProperties.TestTag) == true
+        // A node that makes its subtree secure stays in the tree even without a name, so the secure
+        // region does not vanish with its tags.
         val className = semanticName
             ?: nameFromMeasurePolicy(policyName)
-            ?: UNKNOWN.takeIf { hasTestTag }
+            ?: UNKNOWN.takeIf { hasTestTag || marksSecure }
         val children = treeAccess.children(layoutNode)
         if (className == null) {
             // Nothing to name it by: an implementation layer. Its children go up a level.
@@ -197,9 +202,19 @@ internal object ComposeViewHierarchy {
         // clipped by it, so they go too.
         val markers = allMarkers.filter { !bounds.getValue(it).clippedAway }
         val nodes = markers.associateWith { marker ->
-            VhNode(marker.tag, marker.hashCode().toString(), bounds.getValue(marker).points).apply {
-                props["bugsee_tag"] = marker.tag
-                options["compose"] = true
+            val points = bounds.getValue(marker).points
+            // Inside BugseeProtect: kept for the structure, without its tag. Password and content
+            // type fields are Compose's own semantics, out of reach here.
+            if (marker.findNearestAncestor(BugseeSecureNode.TraverseKey) != null) {
+                VhNode(UNKNOWN, marker.hashCode().toString(), points).apply {
+                    props["secure"] = true
+                    options["compose"] = true
+                }
+            } else {
+                VhNode(marker.tag, marker.hashCode().toString(), points).apply {
+                    props["bugsee_tag"] = marker.tag
+                    options["compose"] = true
+                }
             }
         }
         val roots = mutableListOf<Root>()
@@ -258,6 +273,34 @@ internal object ComposeViewHierarchy {
     )
 
     private fun round2(value: Double): Double = round(value * 100) / 100
+
+    /**
+     * Whether [config] makes its node secure, as the Android SDK's isSensitiveSemanticsConfig: a
+     * password field, a sensitive autofill content type, or the BugseeSecure key.
+     */
+    private fun isSecure(config: SemanticsConfiguration): Boolean =
+        SemanticsProperties.Password in config ||
+            BugseeSecureKey in config ||
+            config.getOrNull(SemanticsProperties.ContentType)?.isSensitive() == true
+
+    /** The Android SDK's SensitiveAutofillHints: password and credit card types. */
+    private val sensitiveContentTypes = listOf(
+        ContentType.Password,
+        ContentType.NewPassword,
+        ContentType.CreditCardNumber,
+        ContentType.CreditCardSecurityCode,
+        ContentType.CreditCardExpirationDate,
+        ContentType.CreditCardExpirationMonth,
+        ContentType.CreditCardExpirationYear,
+        ContentType.CreditCardExpirationDay,
+    )
+
+    /**
+     * On iOS a content type is a bit set that `+` unites (ContentType.skiko.kt), so a type holds
+     * another when adding it changes nothing; this covers combined types such as
+     * `EmailAddress + Password`.
+     */
+    private fun ContentType.isSensitive(): Boolean = sensitiveContentTypes.any { this + it == this }
 
     /**
      * Names a node by its semantics, in the Android SDK's order (ViewHierarchyComposeHelper). A

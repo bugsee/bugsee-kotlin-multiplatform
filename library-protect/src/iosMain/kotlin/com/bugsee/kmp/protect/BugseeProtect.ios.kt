@@ -15,6 +15,8 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.uikit.LocalUIView
 import com.bugsee.kmp.Bugsee
+import com.bugsee.kmp.compose.bugseeSecureHierarchy
+import com.bugsee.kmp.internal.BugseeInternalApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.CoreGraphics.CGRectMake
 import platform.UIKit.UIColor
@@ -36,7 +38,7 @@ setContent {
 // moves it with the content, as in a sheet presentation, and the SDK sees the animation of its
 // superviews and blurs or skips those frames rather than record the content sharp at a stale place.
 // It is also in the content's window, whichever window that is.
-@OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalForeignApi::class, ExperimentalComposeUiApi::class, BugseeInternalApi::class)
 @Composable
 public actual fun BugseeProtect(
     modifier: Modifier,
@@ -64,7 +66,9 @@ public actual fun BugseeProtect(
     }
 
     Box(
-        modifier = modifier.onGloballyPositioned { coordinates ->
+        // The overlay hides the pixels; the view hierarchy walk cannot see it, so the content is
+        // also marked secure there (its tags are not sent).
+        modifier = modifier.bugseeSecureHierarchy().onGloballyPositioned { coordinates ->
             // Layout pixels are screen pixels, whatever LocalDensity an app provides.
             val scale = (hostView.window?.screen ?: UIScreen.mainScreen).scale
             val bounds = coordinates.findRootCoordinates().localBoundingBoxOf(coordinates, clipBounds = false)
