@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -26,6 +29,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.bugsee.kmp.internal.compose.BugseeTagNode
+import com.bugsee.kmp.internal.compose.BugseeTagRegistry
 import com.bugsee.kmp.internal.compose.ComposeInternals
 import com.bugsee.kmp.internal.compose.ComposeTreeAccess
 import com.bugsee.kmp.internal.compose.ComposeViewHierarchy
@@ -43,6 +47,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
 
@@ -177,6 +182,24 @@ class ComposeViewHierarchyIosTest {
             val visible = tree.single { it.props["test_tag"] == "visible" }
             assertNull(visible.props["secure"])
         }
+
+    @Test
+    fun `a tag changed on an attached marker reaches the tree`() = runComposeUiTest {
+        var tag by mutableStateOf("Before")
+        setContent { Box(Modifier.size(20.dp).bugseeTag(tag)) }
+        val marker = runOnIdle { BugseeTagRegistry.attached.single() }
+        assertEquals("Before", runOnIdle { ComposeViewHierarchy.capture() }?.firstTag())
+
+        tag = "After"
+
+        val tree = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+        // The same node, updated in place (ModifierNodeElement.update), not a new one: what
+        // reaches the tree is Compose's own semantics invalidation after the update.
+        assertSame(marker, runOnIdle { BugseeTagRegistry.attached.single() })
+        assertEquals("layout_nodes", tree.options["mode"])
+        assertEquals("After", tree.firstTag())
+        assertNull(tree.firstOrNull { it.props["bugsee_tag"] == "Before" || it.className == "Before" })
+    }
 
     @Test
     fun `without a marker there is no tree`() = runComposeUiTest {
@@ -319,6 +342,8 @@ private fun VhNode.firstOrNull(predicate: (VhNode) -> Boolean): VhNode? {
     for (child in subitems) child.firstOrNull(predicate)?.let { return it }
     return null
 }
+
+private fun VhNode.firstTag(): Any? = firstOrNull { "bugsee_tag" in it.props }?.props?.get("bugsee_tag")
 
 private fun VhNode.single(predicate: (VhNode) -> Boolean): VhNode {
     val found = mutableListOf<VhNode>()
