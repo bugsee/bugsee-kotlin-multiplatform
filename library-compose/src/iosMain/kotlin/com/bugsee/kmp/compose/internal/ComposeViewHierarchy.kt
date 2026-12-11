@@ -298,9 +298,14 @@ internal object ComposeViewHierarchy {
     /**
      * On iOS a content type is a bit set that `+` unites (ContentType.skiko.kt), so a type holds
      * another when adding it changes nothing; this covers combined types such as
-     * `EmailAddress + Password`.
+     * `EmailAddress + Password`. That relies on how Compose Multiplatform implements ContentType,
+     * which public API does not promise (CMP-7154 plans to rework autofill): should it change, the
+     * check would answer "not sensitive" without any error. The direct comparison keeps a single
+     * type, the common case, secure then; ComposeViewHierarchyIosTest's content type test catches
+     * the change on that version (scripts/test-compose-versions.sh).
      */
-    private fun ContentType.isSensitive(): Boolean = sensitiveContentTypes.any { this + it == this }
+    private fun ContentType.isSensitive(): Boolean =
+        sensitiveContentTypes.any { this == it || this + it == this }
 
     /**
      * Names a node by its semantics, in the Android SDK's order (ViewHierarchyComposeHelper). A
