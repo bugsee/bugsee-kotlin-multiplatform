@@ -3,6 +3,7 @@
 #   com.bugsee:bugsee-kotlin-multiplatform:<version from version.txt>
 #   com.bugsee:bugsee-kotlin-multiplatform-protect:<version from version.txt>
 #   com.bugsee:bugsee-kotlin-multiplatform-feedback:<version from version.txt>
+#   com.bugsee:bugsee-kotlin-multiplatform-compose:<version from version.txt>
 #
 # Targets per module: androidRelease, iosArm64, iosX64, iosSimulatorArm64, kotlinMultiplatform.
 #
