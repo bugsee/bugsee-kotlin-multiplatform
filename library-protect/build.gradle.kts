@@ -67,6 +67,19 @@ kotlin {
                 implementation(libs.compose.lib.ui)
             }
         }
+        iosMain {
+            dependencies {
+                // Modifier.bugseeSecureHierarchy(): the iOS view hierarchy walk keeps BugseeProtect's
+                // content but not its tags, as the Android SDK does for bugseeSecure().
+                implementation(project(":library-compose"))
+            }
+        }
+        iosTest {
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.compose.lib.ui.test)
+            }
+        }
         androidMain {
             dependencies {
                 // Modifier.bugseeSecure(), which BugseeProtect uses on Android. It also gives every

@@ -22,11 +22,11 @@ import androidx.compose.ui.Modifier
  *
  * A node is named by its tag, then by what its semantics say it is (Button, Text, TextField, ...),
  * then by its layout (Column, Row, Box, ...). The text of Text and TextField is not captured.
- * Inside a password field neither this tag nor a test tag is sent. Android also withholds them
- * inside `BugseeProtect` (`bugseeSecure()`) and in fields with a sensitive autofill content type;
- * iOS does not yet, so there they are sent. On iOS, when the app's Compose Multiplatform version
- * differs in the internals this artifact reads, the tree holds only the tagged composables, and
- * their tags are sent inside password fields too.
+ * Neither this tag nor a test tag is sent inside a password field, a field with a sensitive
+ * autofill content type (password, credit card) or `BugseeProtect`, on both platforms. On iOS,
+ * when the app's Compose Multiplatform version differs in the internals this artifact reads, the
+ * tree holds only the tagged composables: their tags are still withheld inside `BugseeProtect`,
+ * but sent inside password and content type fields.
  *
  * @param tag the name to show, typically the composable function's name.
  */

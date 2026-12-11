@@ -109,16 +109,17 @@
     `ComposeUIViewController { Box(Modifier.bugseeTag("App")) { App() } }`, and the content of each
     Dialog, which is a composition of its own;
   - a node is named by its tag, then by its semantics (Button, Text, TextField, ...), then by its
-    layout (Column, Row, Box, ...); the text of Text and TextField is not captured, and a password
-    field's subtree is marked `secure` and sends no tags or test tags. Android withholds them also
-    inside `BugseeProtect` (`bugseeSecure()`) and in fields with a sensitive autofill content type;
-    iOS does not yet, so there they are sent;
+    layout (Column, Row, Box, ...); the text of Text and TextField is not captured. The subtree of
+    a password field, of a field with a sensitive autofill content type (password, credit card) and
+    of `BugseeProtect` content is marked `secure` and sends no tags or test tags, as on Android;
   - the tree reaches Compose internals. On a Compose Multiplatform version whose internals differ
     from the ones the artifact was built against, it holds only the tagged composables, with their
-    bounds and nesting, and sends their tags inside password fields too.
+    bounds and nesting. It still withholds the tags inside `BugseeProtect`, but sends those inside
+    password and content type fields.
 
   Apps with native UI (Android views, UIKit, SwiftUI) do not need the artifact: the native SDKs
-  capture their hierarchy.
+  capture their hierarchy. On iOS, `bugsee-kotlin-multiplatform-protect` depends on it:
+  `BugseeProtect` marks its content secure in the tree.
 
   On Android nothing changes: the SDK walks Compose content by itself, with or without the
   artifact, and a tag names its node.

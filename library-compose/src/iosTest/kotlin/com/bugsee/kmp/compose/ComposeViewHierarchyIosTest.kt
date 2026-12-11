@@ -21,6 +21,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsConfiguration
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.password
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -176,6 +178,61 @@ class ComposeViewHierarchyIosTest {
         }
 
     @Test
+    fun `content marked secure for the hierarchy keeps its structure but not its tags`() =
+        runComposeUiTest {
+            // What BugseeProtect does on iOS.
+            setContent {
+                Column(Modifier.bugseeTag("Root")) {
+                    Box(Modifier.bugseeSecureHierarchy()) {
+                        BasicText("1234", Modifier.testTag("card").bugseeTag("CardNumber"))
+                    }
+                    BasicText("y", Modifier.testTag("visible"))
+                }
+            }
+
+            val tree = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+
+            assertEquals("layout_nodes", tree.options["mode"])
+            val root = tree.single { it.props["bugsee_tag"] == "Root" }
+            val protected = root.subitems.first()
+            assertEquals(true, protected.props["secure"])
+            assertEquals(listOf("Text"), protected.subitems.map { it.className })
+            assertEquals(true, protected.subitems.single().props["secure"])
+            for (withheld in listOf("CardNumber", "card")) {
+                assertNull(tree.firstOrNull { withheld in it.props.values || it.className == withheld }, withheld)
+            }
+            assertNull(tree.single { it.props["test_tag"] == "visible" }.props["secure"])
+        }
+
+    @Test
+    fun `a sensitive autofill content type is secure and so is a combined one but not others`() =
+        runComposeUiTest {
+            setContent {
+                Column(Modifier.bugseeTag("Root")) {
+                    Box(Modifier.semantics { contentType = ContentType.CreditCardNumber }.testTag("cc")) {
+                        BasicText("x")
+                    }
+                    Box(Modifier.semantics { contentType = ContentType.EmailAddress + ContentType.Password }.testTag("login")) {
+                        BasicText("x")
+                    }
+                    Box(Modifier.semantics { contentType = ContentType.Username }.testTag("user")) {
+                        BasicText("x")
+                    }
+                }
+            }
+
+            val tree = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+
+            val (card, login, user) = tree.single { it.props["bugsee_tag"] == "Root" }.subitems
+            assertEquals(true, card.props["secure"])
+            assertEquals(true, login.props["secure"])
+            assertNull(card.props["test_tag"])
+            assertNull(login.props["test_tag"])
+            assertNull(user.props["secure"])
+            assertEquals("user", user.props["test_tag"])
+        }
+
+    @Test
     fun `a tag changed on an attached marker reaches the tree`() = runComposeUiTest {
         var tag by mutableStateOf("Before")
         setContent { Box(Modifier.size(20.dp).bugseeTag(tag)) }
@@ -236,6 +293,52 @@ class ComposeViewHierarchyIosTest {
         assertNotNull(tree.firstOrNull { it.props["bugsee_tag"] == "Root" })
         assertNull(tree.firstOrNull { it.props["bugsee_tag"] == "OutOfView" })
     }
+
+    @Test
+    fun `the markers-only tree withholds the tags of markers inside content marked secure`() =
+        runComposeUiTest {
+            ComposeViewHierarchy.treeAccess = Unlinked
+            setContent {
+                Column(Modifier.bugseeTag("Root")) {
+                    Box(Modifier.bugseeSecureHierarchy()) {
+                        Box(Modifier.size(10.dp).bugseeTag("Inside"))
+                    }
+                    Box(Modifier.size(10.dp).bugseeTag("Outside"))
+                }
+            }
+
+            val tree = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+
+            assertEquals("markers", tree.options["mode"])
+            val root = tree.single { it.props["bugsee_tag"] == "Root" }
+            assertEquals(listOf("@Composable", "Outside"), root.subitems.map { it.className })
+            assertEquals(true, root.subitems.first().props["secure"])
+            assertNull(tree.firstOrNull { "Inside" in it.props.values || it.className == "Inside" })
+        }
+
+    @Test
+    fun `a tag on the same element inside the secure mark is withheld in both trees`() =
+        runComposeUiTest {
+            // BugseeProtect(modifier = Modifier.bugseeTag(...)): the mark goes outside the app's
+            // modifier, so the tag is an inner node of the same LayoutNode.
+            setContent {
+                Column(Modifier.bugseeTag("Root")) {
+                    Box(Modifier.bugseeSecureHierarchy().then(Modifier.size(20.dp).bugseeTag("CardForm")))
+                }
+            }
+
+            val full = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+            ComposeViewHierarchy.treeAccess = Unlinked
+            val markers = assertNotNull(runOnIdle { ComposeViewHierarchy.capture() })
+
+            for (tree in listOf(full, markers)) {
+                val node = tree.single { it.props["bugsee_tag"] == "Root" }.subitems.single()
+                assertEquals(true, node.props["secure"], tree.options.toString())
+                assertNull(tree.firstOrNull { "CardForm" in it.props.values || it.className == "CardForm" })
+            }
+            assertEquals("layout_nodes", full.options["mode"])
+            assertEquals("markers", markers.options["mode"])
+        }
 
     @Test
     fun `the capture installed for the SDK's vh request gives the fallback tree when internals do not link`() =
