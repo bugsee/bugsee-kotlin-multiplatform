@@ -1,7 +1,7 @@
 # Migrating from 0.1.x to 0.2.0
 
-> Work in progress. This file is filled in as the `nextgen` branch moves the library to the
-> Bugsee native SDKs 7.x. It is the source for the published migration guide.
+0.2.0 moves the library to the Bugsee native SDKs 7.x: Android SDK 7.7.0 and iOS SDK 7.2.0. This
+file is the source for the published migration guide.
 
 ## Requirements
 
@@ -123,7 +123,7 @@
 
   On Android nothing changes: the SDK walks Compose content by itself, with or without the
   artifact, and a tag names its node.
-  Android SDK 7.6.0 does not send the tags of a Dialog's content, which is a window of its own.
+  Android SDK 7.7.0 does not send the tags of a Dialog's content, which is a window of its own.
 
 - `pause()` / `resume()` map to the SDK 7 blackout API. The `Paused` / `Resumed` lifecycle events
   are reported when a blackout starts / ends. Stopping the SDK ends a blackout (`Resumed` is

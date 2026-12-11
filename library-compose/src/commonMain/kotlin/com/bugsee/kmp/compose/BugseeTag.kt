@@ -13,7 +13,7 @@ import androidx.compose.ui.Modifier
  *
  * - Android: the Android SDK walks Compose content by itself, tagged or not; the tag names the
  *   node (`bugsee_tag`). This is the SDK's own `bugseeTag` from `bugsee-android-compose`. Android
- *   SDK 7.6.0 does not send tags of the content of a Dialog, which is a window of its own.
+ *   SDK 7.7.0 does not send tags of the content of a Dialog, which is a window of its own.
  * - iOS: Compose Multiplatform draws into one UIView, which the iOS SDK cannot look into. This
  *   artifact adds the Compose tree of every composition on screen that has at least one
  *   `bugseeTag`; a composition without one is not in the hierarchy. A Dialog is a composition of
