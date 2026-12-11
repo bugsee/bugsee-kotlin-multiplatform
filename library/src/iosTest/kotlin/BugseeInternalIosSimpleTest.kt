@@ -3,14 +3,26 @@ package com.bugsee.kmp.internal
 import com.bugsee.kmp.BugseeAttachment
 import com.bugsee.kmp.BugseeAttachmentsProvider
 import com.bugsee.kmp.BugseeExtendedReportProvider
+import com.bugsee.kmp.BugseeLaunchOptions
 import com.bugsee.kmp.BugseeLifecycleEventListener
 import com.bugsee.kmp.BugseeLogFilter
 import com.bugsee.kmp.BugseeNetworkFilter
 import com.bugsee.kmp.BugseeReportFieldsFiller
 import com.bugsee.kmp.BugseeReportFieldsFilter
 import com.bugsee.kmp.EventHandler
+import platform.Foundation.NSDate
+import platform.Foundation.NSRunLoop
+import platform.Foundation.NSThread
+import platform.Foundation.dateWithTimeIntervalSinceNow
+import platform.Foundation.runUntilDate
+import platform.Foundation.timeIntervalSinceNow
+import platform.darwin.DISPATCH_QUEUE_PRIORITY_DEFAULT
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_global_queue
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -25,7 +37,7 @@ import kotlin.test.assertTrue
  * They do not drive the native SDK into a state where filters/providers are
  * actually invoked (which would require a real launch + traffic). The deep
  * behavioral test for the log filter fix lives in
- * `BugseeDelegateWrapperLogFilterTest`.
+ * `LogFilterIosTest`.
  */
 class BugseeInternalIosSimpleTest {
 
@@ -120,7 +132,7 @@ class BugseeInternalIosSimpleTest {
         val provider: BugseeExtendedReportProvider = { report ->
             assertNotNull(report)
         }
-        bugseeInternal.createReport(provider)
+        bugseeInternal.createReport(provider, null)
         assertTrue(true)
     }
 
@@ -130,5 +142,100 @@ class BugseeInternalIosSimpleTest {
         // Sanity check the test fixture: construction does not implicitly launch.
         val launched = bugseeInternal.isLaunched()
         assertTrue(!launched, "isLaunched should be false before launch()")
+    }
+
+    @Test
+    fun `user identifier round trip`() {
+        setup()
+        // The native SDK persists the identifier: leave none behind, whatever fails.
+        try {
+            bugseeInternal.setUserIdentifier("user@example.com")
+            assertEquals("user@example.com", bugseeInternal.getUserIdentifier())
+
+            // iOS SDK 7 itself clears on ""; the wrapper clears before calling it.
+            // Checked on the native value: getUserIdentifier() maps "" to null anyway.
+            bugseeInternal.setUserIdentifier("")
+            assertNull(swiftPMImport.com.bugsee.library.Bugsee.getUserIdentifier())
+            assertNull(bugseeInternal.getUserIdentifier())
+
+            bugseeInternal.setUserIdentifier("user-42")
+            bugseeInternal.clearUserIdentifier()
+            assertNull(swiftPMImport.com.bugsee.library.Bugsee.getUserIdentifier())
+
+            bugseeInternal.setUserIdentifier("user-42")
+            bugseeInternal.setUserIdentifier(null)
+            assertNull(swiftPMImport.com.bugsee.library.Bugsee.getUserIdentifier())
+        } finally {
+            bugseeInternal.clearUserIdentifier()
+        }
+    }
+
+    // Before a launch the SDK refuses a relaunch.
+    @Test
+    fun `relaunch before launch does not throw`() {
+        val bugseeInternal = BugseeInternal()
+
+        bugseeInternal.relaunch()
+        bugseeInternal.relaunch(BugseeLaunchOptions())
+        bugseeInternal.relaunch(mapOf<String, Any>())
+    }
+
+    // Before a launch the SDK creates no report and calls back at once, on the calling thread. The
+    // wrapper moves that call to the main queue (#62): onNotCreated is called instead of the provider,
+    // on the main thread, after createReport returns. The tests never launch the SDK (a relaunch
+    // before a launch is refused), so it is not launched here.
+    @Test
+    fun `createReport before launch calls onNotCreated on the main thread after it returns`() {
+        assertTrue(NSThread.isMainThread, "the test runs on the main thread")
+        var provided = 0
+        var notCreated = 0
+        var onMain = false
+
+        BugseeInternal().createReport({ provided++ }, { notCreated++; onMain = NSThread.isMainThread })
+
+        assertEquals(0, notCreated, "onNotCreated must not run before createReport returns")
+        runMainLoopUntil { provided + notCreated > 0 }
+        assertEquals(0, provided)
+        assertEquals(1, notCreated)
+        assertTrue(onMain)
+    }
+
+    @Test
+    fun `createReport called off the main thread before launch calls onNotCreated on the main thread`() {
+        val bugseeInternal = BugseeInternal()
+        var notCreated = 0
+        var onMain = false
+
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT.toLong(), 0u)) {
+            bugseeInternal.createReport({}, { notCreated++; onMain = NSThread.isMainThread })
+        }
+
+        runMainLoopUntil { notCreated > 0 }
+        assertEquals(1, notCreated)
+        assertTrue(onMain)
+    }
+
+    @Test
+    fun `a secure view that is not a UIView is named in the error`() {
+        assertEquals(
+            "addSecureView: expected platform.UIKit.UIView on iOS, got String — ignoring",
+            unsupportedSecureViewMessage("addSecureView", "not a view"),
+        )
+        assertEquals(
+            "removeSecureView: expected platform.UIKit.UIView on iOS, got null — ignoring",
+            unsupportedSecureViewMessage("removeSecureView", null),
+        )
+        // An anonymous class has no simple name; it used to be logged as "null", like a null view.
+        assertEquals(
+            "addSecureView: expected platform.UIKit.UIView on iOS, got (anonymous) — ignoring",
+            unsupportedSecureViewMessage("addSecureView", object {}),
+        )
+    }
+
+    private fun runMainLoopUntil(timeoutSeconds: Double = 5.0, done: () -> Boolean) {
+        val deadline = NSDate.dateWithTimeIntervalSinceNow(timeoutSeconds)
+        while (!done() && deadline.timeIntervalSinceNow > 0) {
+            NSRunLoop.mainRunLoop.runUntilDate(NSDate.dateWithTimeIntervalSinceNow(0.05))
+        }
     }
 }

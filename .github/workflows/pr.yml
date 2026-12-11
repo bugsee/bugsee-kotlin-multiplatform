@@ -1,0 +1,60 @@
+name: PR
+
+# Replaces the gerrit patchset job: build every publishable target, then run
+# both test lanes (Robolectric + iOS simulator) for :library, :library-protect and
+# :library-feedback.
+#
+# No secrets are used here, so it is safe for pull requests from forks.
+#
+# No base-branch filter: stacked PRs (one PR based on another's branch) get the
+# same check as PRs into main / release / nextgen. Hosted runners are free for a
+# public repository, so an extra run costs only wall-clock time.
+on:
+  pull_request:
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: build + test
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    env:
+      RELEASE: "false"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      # A build with bugsee.ios.localPackage writes a local path into the iosApp
+      # linkage package; committed, it breaks the sample for everyone else.
+      - name: Check the Bugsee SwiftPM package
+        run: bash ./scripts/check-swiftpm-remote.sh
+
+      # Android release AAR + iosArm64/iosX64/iosSimulatorArm64 klibs — covers
+      # the device slice, which the simulator test run below never compiles.
+      - name: Build
+        run: bash -xe ./scripts/build.sh
+
+      - name: Test
+        run: bash -xe ./scripts/test.sh all
+
+      # Failure-only with short retention, so the run list carries only reports
+      # someone may still need.
+      - name: Upload test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports-pr${{ github.event.pull_request.number }}
+          path: |
+            */build/reports/tests/
+            */build/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

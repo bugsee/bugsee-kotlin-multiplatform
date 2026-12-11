@@ -1,0 +1,23 @@
+{
+  "pins" : [
+    {
+      "identity" : "feedback-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/bugsee/feedback-spm.git",
+      "state" : {
+        "revision" : "79dd0a15fcb0b5f814711ce9fdb7871a4cfdcbf2",
+        "version" : "7.2.0"
+      }
+    },
+    {
+      "identity" : "spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/bugsee/spm.git",
+      "state" : {
+        "revision" : "1d227747208cd7d7aa106bad562885601603fa2c",
+        "version" : "7.2.0"
+      }
+    }
+  ],
+  "version" : 2
+}

@@ -1,0 +1,62 @@
+name: Main
+
+# Replaces the gerrit merge job. Unlike bugsee-android there is no SNAPSHOT
+# deploy here: the Central Portal accepts SNAPSHOTs only for namespaces with
+# snapshots enabled, and com.bugsee does not have them (see .github/CI.md).
+# Instead the merged tree is built, tested, and published to the
+# runner's local Maven repo, which exercises the whole publication setup (POMs,
+# KMP metadata, every target) without credentials — the part that otherwise
+# only gets tested on release day.
+#
+# Also runs on nextgen, the SDK 7 integration branch: it checks every merge
+# there the same way, and it is what writes nextgen's Gradle and Kotlin/Native
+# caches, which PRs into nextgen restore (see .github/actions/setup).
+on:
+  push:
+    branches: [main, nextgen]
+  workflow_dispatch:
+
+concurrency:
+  group: main-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: build + test + local publish
+    runs-on: macos-26
+    timeout-minutes: 90
+
+    env:
+      RELEASE: "false"
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup
+
+      - name: Build
+        run: bash -xe ./scripts/build.sh
+
+      - name: Test
+        run: bash -xe ./scripts/test.sh all
+
+      - name: Publish to mavenLocal (smoke test)
+        run: |
+          bash -xe ./scripts/deploy.sh --local --skip-tests
+          find ~/.m2/repository/com/bugsee -name '*.pom' | sort
+
+      - name: Upload test reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          # run_id, not ref_name: a manual dispatch from a branch like `ci/foo`
+          # would put a `/` in the name, which upload-artifact rejects.
+          name: test-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            */build/reports/tests/
+            */build/test-results/
+          retention-days: 7
+          if-no-files-found: ignore

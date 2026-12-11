@@ -1,12 +1,12 @@
-import com.vanniktech.maven.publish.SonatypeHost
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)
-    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
+    // Only the Compose compiler: the Compose Multiplatform plugin would tie the Compose
+    // dependencies to the sample's version (see compose-multiplatform-libraries in the catalog).
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.vanniktech.mavenPublish)
 }
@@ -19,7 +19,7 @@ val isReleaseBuild: Boolean =
 val libraryVersionName: String = rootProject.file("version.txt").readLines().first().trim() +
         if (isReleaseBuild) "" else "-SNAPSHOT"
 
-group = "${project.properties["LIB_GROUP"]}"
+group = providers.gradleProperty("LIB_GROUP").get()
 version = libraryVersionName
 
 println("[:library-protect] Release build: $isReleaseBuild  —  version: $version")
@@ -32,10 +32,11 @@ kotlin {
     explicitApi()
     applyDefaultHierarchyTemplate()
 
-    androidTarget {
-        // Publish only the `release` variant — debug variants are not shipped.
-        publishLibraryVariants("release")
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    // The Android-KMP library plugin builds and publishes a single Android variant.
+    android {
+        namespace = "com.bugsee.kmp.protect"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_1_8)
         }
@@ -53,30 +54,40 @@ kotlin {
             freeCompilerArgs.add("-Xexpect-actual-classes")
         }
 
-        val commonMain by getting {
+        commonMain {
             dependencies {
-                // Depends on the main library for com.bugsee.kmp.Bugsee.addSecureView().
+                // Depends on the main library for com.bugsee.kmp.Bugsee.addSecureView(), which the iOS
+                // BugseeProtect uses (the Android one uses Modifier.bugseeSecure(), see androidMain).
                 // `implementation` (not `api`): consumers must add bugsee-kotlin-multiplatform
                 // themselves to call Bugsee.launch(); the protect library does not re-export it.
                 implementation(project(":library"))
 
-                implementation(compose.runtime)
-                implementation(compose.foundation)
-                implementation(compose.ui)
+                implementation(libs.compose.lib.runtime)
+                implementation(libs.compose.lib.foundation)
+                implementation(libs.compose.lib.ui)
             }
         }
-    }
-}
-
-android {
-    namespace = "com.bugsee.kmp.protect"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-    defaultConfig {
-        minSdk = libs.versions.android.minSdk.get().toInt()
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
+        iosMain {
+            dependencies {
+                // Modifier.bugseeSecureHierarchy(): the iOS view hierarchy walk keeps BugseeProtect's
+                // content but not its tags, as the Android SDK does for bugseeSecure().
+                implementation(project(":library-compose"))
+            }
+        }
+        iosTest {
+            dependencies {
+                implementation(libs.kotlin.test)
+                implementation(libs.compose.lib.ui.test)
+            }
+        }
+        androidMain {
+            dependencies {
+                // Modifier.bugseeSecure(), which BugseeProtect uses on Android. It also gives every
+                // app with this artifact the SDK's Compose support (Compose password fields are
+                // masked); its Compose dependency is compileOnly, so it brings no Compose version.
+                implementation(libs.bugsee.android.compose)
+            }
+        }
     }
 }
 
@@ -91,11 +102,14 @@ tasks.withType<AbstractTestTask> {
 // Required local setup (~/.gradle/gradle.properties keys, GPG key export, publish
 // commands) is documented at the top of the mavenPublishing block in :library/build.gradle.kts.
 mavenPublishing {
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    publishToMavenCentral()
 
     // Sign only when a signing key is configured, so local smoke tests
     // (./gradlew :library-protect:publishToMavenLocal) work without GPG keys.
-    if (providers.gradleProperty("signing.keyId").isPresent) {
+    // Classic keyring locally, in-memory key on CI — see :library/build.gradle.kts.
+    if (providers.gradleProperty("signing.keyId").isPresent ||
+        providers.gradleProperty("signingInMemoryKey").isPresent
+    ) {
         signAllPublications()
     }
 
@@ -104,14 +118,14 @@ mavenPublishing {
 
     pom {
         name.set("Bugsee Kotlin Multiplatform Protect")
-        description.set("Compose Multiplatform helper that wraps content with a Bugsee secure overlay, hiding it from Bugsee video recordings and screenshots. Requires bugsee-kotlin-multiplatform.")
+        description.set("Compose Multiplatform helper that hides content from Bugsee video recordings and screenshots. Requires bugsee-kotlin-multiplatform.")
         inceptionYear.set("2026")
         url.set("https://bugsee.com")
 
         licenses {
             license {
-                name = "Proprietary"
-                url = "https://bugsee.com/tos/"
+                name = "MIT License"
+                url = "https://opensource.org/licenses/MIT"
             }
         }
 

@@ -2,12 +2,15 @@ package com.bugsee.kmp
 
 import com.bugsee.kmp.internal.ExtendedReport
 import com.bugsee.kmp.internal.Logger
+import com.bugsee.kmp.internal.sdkValue
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.usePinned
 import platform.Foundation.NSData
 import platform.Foundation.create
 import platform.UIKit.UIImage
+import platform.darwin.dispatch_async
+import platform.darwin.dispatch_get_main_queue
 
 public actual class BugseeExtendedReport internal constructor(
     internal val underlyingReport: ExtendedReport
@@ -48,6 +51,19 @@ public actual class BugseeExtendedReport internal constructor(
             }
         }
 
+    public actual fun setScreenshotAsync(screenshot: Any?, onSet: () -> Unit) {
+        // Cheap on iOS: the SDK keeps the UIImage and encodes it when the report is uploaded
+        // (-[BugseeExtendedReport setScreenshot:]).
+        this.screenshot = screenshot
+        dispatch_async(dispatch_get_main_queue()) {
+            try {
+                onSet()
+            } catch (e: Throwable) {
+                Logger.e(TAG, "setScreenshotAsync: onSet threw", e)
+            }
+        }
+    }
+
     public actual val screenshotChanged: Boolean
         get() = underlyingReport.isScreenshotChanged
 
@@ -63,8 +79,15 @@ public actual class BugseeExtendedReport internal constructor(
             underlyingReport.setDescription(value)
         }
 
+    // The SDK reads it in +uploadReport:.
+    public actual var includeVideo: Boolean
+        get() = underlyingReport.videoIncluded
+        set(value) {
+            underlyingReport.videoIncluded = value
+        }
+
     public actual fun setAttribute(name: String, value: Any) {
-        underlyingReport.setAttribute(name, withValue = value)
+        underlyingReport.setAttribute(name, withValue = sdkValue(value))
     }
 
     public actual fun getAttribute(name: String): Any? {
@@ -77,7 +100,7 @@ public actual class BugseeExtendedReport internal constructor(
     }
 
     public actual fun addAttachment(attachment: BugseeAttachment) {
-        val nativeAttachment = BugseeIOSUtils.convertAttachment(attachment)
+        val nativeAttachment = BugseeIOSUtils.convertAttachment(attachment) ?: return
         underlyingReport.setAttachment(nativeAttachment)
     }
 

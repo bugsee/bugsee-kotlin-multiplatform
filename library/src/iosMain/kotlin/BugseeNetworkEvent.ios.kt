@@ -1,18 +1,19 @@
 package com.bugsee.kmp
 
+import com.bugsee.kmp.internal.copiedValue
 import kotlinx.cinterop.BetaInteropApi
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.dataUsingEncoding
 
-public actual class BugseeNetworkEvent (internal val impl: cocoapods.Bugsee.BugseeNetworkEvent) {
+public actual class BugseeNetworkEvent (internal val impl: swiftPMImport.com.bugsee.library.BugseeNetworkEvent) {
 
     public actual val method: String
-        get() = impl.method
+        get() = impl.method ?: ""
 
     public actual val stage: BugseeNetworkEventStage
-        get() = BugseeIOSUtils.convertNetworkEventStage(impl.bugseeNetworkEventType)
+        get() = BugseeIOSUtils.convertNetworkEventStage(impl.bugseeNetworkEventType, impl.type)
 
     public actual val responseCode: Int
         get() = impl.responseCode.toInt()
@@ -51,7 +52,8 @@ public actual class BugseeNetworkEvent (internal val impl: cocoapods.Bugsee.Bugs
             return impl.headers as? Map<String, Any>
         }
         set(value) {
+            // A copy: the event keeps the headers by reference until it is written, on an SDK thread.
             @Suppress("UNCHECKED_CAST")
-            impl.headers = value as? Map<Any?, *>
+            impl.headers = value?.let { copiedValue(it) } as? Map<Any?, *>
         }
 }

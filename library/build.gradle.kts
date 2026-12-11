@@ -1,14 +1,18 @@
+import com.bugsee.gradle.options.GenerateBugseeOptionsTask
+import com.bugsee.gradle.options.UpdateBugseeOptionsManifestsTask
 import com.codingfeline.buildkonfig.compiler.FieldSpec
-import com.vanniktech.maven.publish.SonatypeHost
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
+import com.bugsee.gradle.LocalIosPackages
+import com.bugsee.gradle.localIosPackage
+import com.bugsee.gradle.refusePublishingWithLocalIosPackage
+import com.bugsee.gradle.usesLocalIosPackage
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
-    alias(libs.plugins.androidLibrary)
+    alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.vanniktech.mavenPublish)
-    alias(libs.plugins.kotlinCocoapods)
     alias(libs.plugins.buildKonfig)
 }
 
@@ -17,15 +21,15 @@ plugins {
 //   version:  read from repo-root version.txt (e.g. 0.1.0) — a SNAPSHOT suffix is appended
 //             automatically unless RELEASE=true is set in the environment
 //             (or -PRELEASE=true on the Gradle CLI). Convention matches the legacy
-//             bugsee-android SDK's release script. The cocoapods{} block and BuildKonfig
-//             libraryVersion field below both reuse the resolved value.
+//             bugsee-android SDK's release script. The BuildKonfig libraryVersion field below
+//             reuses the resolved value.
 val isReleaseBuild: Boolean =
     (System.getenv("RELEASE") ?: project.findProperty("RELEASE")?.toString() ?: "false").toBoolean()
 val libraryVersionName: String = rootProject.file("version.txt").readLines().first().trim() +
         if (isReleaseBuild) "" else "-SNAPSHOT"
 
-// Short git SHA of the current HEAD — surfaced through BuildKonfig so wrapper_info
-// can report which commit produced the artifact. Falls back to "unknown" when the
+// Short git SHA of the current HEAD — surfaced through BuildKonfig so the wrapper metadata
+// (BugseeWrapperInfo) can report which commit produced the artifact. Falls back to "unknown" when the
 // repo has no commits or git is unavailable.
 val buildChecksum: String = runCatching {
     providers.exec {
@@ -33,7 +37,7 @@ val buildChecksum: String = runCatching {
     }.standardOutput.asText.get().trim()
 }.getOrElse { "unknown" }
 
-group = "${project.properties["LIB_GROUP"]}"
+group = providers.gradleProperty("LIB_GROUP").get()
 version = libraryVersionName
 
 println("[:library] Release build: $isReleaseBuild  —  version: $version  —  build: $buildChecksum")
@@ -42,16 +46,53 @@ tasks.withType<KotlinCompile> {
     compilerOptions.jvmTarget.set(JvmTarget.JVM_1_8)
 }
 
+// Launch options are generated from the native SDK option manifests. The snapshots in
+// options/ are committed so builds are reproducible offline; refresh them with
+// `./gradlew :library:updateBugseeOptionsManifests` after bumping an SDK version.
+val bugseeOptionsDir = layout.projectDirectory.dir("options")
+val bugseeAndroidVersion = libs.versions.bugsee.android.get()
+val bugseeIosOptionsVersion = libs.versions.bugsee.ios.get()
+
+tasks.register<UpdateBugseeOptionsManifestsTask>("updateBugseeOptionsManifests") {
+    group = "bugsee"
+    description = "Downloads the Bugsee SDK option manifests into library/options/."
+    androidVersion.set(bugseeAndroidVersion)
+    iosVersion.set(bugseeIosOptionsVersion)
+    baseUrl.set("https://download.bugsee.com/sdk/options")
+    outputDir.set(bugseeOptionsDir)
+}
+
+val generateBugseeOptions = tasks.register<GenerateBugseeOptionsTask>("generateBugseeOptions") {
+    group = "bugsee"
+    description = "Generates BugseeOptions and BugseeLaunchOptions from the option manifests."
+    androidManifest.set(bugseeOptionsDir.file("android-$bugseeAndroidVersion.json"))
+    iosManifest.set(bugseeOptionsDir.file("ios-$bugseeIosOptionsVersion.json"))
+    config.set(bugseeOptionsDir.file("kmp-options.json"))
+    outputDir.set(layout.buildDirectory.dir("generated/bugseeOptions/commonMain/kotlin"))
+}
+
+// A local iOS SDK build for SDK development: bugsee.ios.localPackage is the directory of a Swift
+// package with the Bugsee product, e.g. a binaryTarget pointing at a locally built
+// Bugsee.xcframework (see buildSrc LocalIosPackages and CLAUDE.md). A blank value means unset, so
+// -Pbugsee.ios.localPackage= builds against the remote package.
+val bugseeIosLocalPackage: String? = localIosPackage(LocalIosPackages.CORE)
+
 kotlin {
     explicitApi()
     applyDefaultHierarchyTemplate()
 
-    androidTarget {
-        // Publish only the `release` Android variant to Maven Central; debug variants are not shipped.
-        publishLibraryVariants("release")
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    // The Android-KMP library plugin builds and publishes a single Android variant.
+    android {
+        namespace = "com.bugsee.kmp"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_1_8)
+        }
+        // Robolectric tests (androidHostTest).
+        withHostTest {
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
         }
     }
 
@@ -76,12 +117,13 @@ kotlin {
             }
         }
 
-        val commonMain by getting {
+        commonMain {
+            kotlin.srcDir(generateBugseeOptions)
             dependencies {
                 //put your multiplatform dependencies here
             }
         }
-        val commonTest by getting {
+        commonTest {
             dependencies {
                 implementation(libs.kotlin.test)
             }
@@ -89,25 +131,14 @@ kotlin {
 
         androidMain {
             dependencies {
-                 implementation(libs.bugsee.android)
-                 
-                 // Compile-only dependencies for Bugsee SDK integration
-                 compileOnly(libs.okhttp3)
-                 compileOnly(libs.animal.sniffer.annotations)
-                 compileOnly(libs.jsr305)
-                 compileOnly(libs.conscrypt.openjdk.uber)
-                 
-                 compileOnly(libs.okhttp2)
-                 compileOnly(libs.material)
-                 compileOnly(libs.picasso)
-                 
-                 compileOnly(libs.kotlin.stdlib.jdk8)
-                 compileOnly(libs.kotlinx.coroutines.core)
-                 compileOnly(libs.ktor.client.core)
+                // Core SDK only. Network-client extensions (OkHttp, Ktor, Cronet, Compose) are
+                // added by the consumer app: the Bugsee Gradle plugin auto-adds them for plain
+                // Android app modules, but does not see dependencies declared in KMP source sets.
+                implementation(libs.bugsee.android)
             }
         }
         
-        val androidUnitTest by getting {
+        getByName("androidHostTest") {
             dependencies {
                 implementation(libs.kotlin.test)
                 implementation(libs.robolectric)
@@ -120,49 +151,38 @@ kotlin {
         }
     }
 
-    // Kotlin/Native cinterop is generated from the Bugsee CocoaPod at build time.
-    // The published .klib only contains Objective-C bindings — consumers must
-    // supply the actual Bugsee framework themselves (e.g. by adding
-    // `pod 'Bugsee'` to their own Podfile, or via the Kotlin
-    // cocoapods plugin in their KMP project).
-    cocoapods {
-        summary = "Bugsee Kotlin Multiplatform Library"
-        homepage = "https://bugsee.com"
-        // Reuse the Maven version so the auto-generated library.podspec stays in sync.
-        version = project.version.toString()
-
-        pod("Bugsee") {
-            version = libs.versions.bugsee.ios.get()
-            // -fmodules is required so clang can resolve Bugsee's @import statements
-            // when generating the cinterop klib.
-            extraOpts += listOf("-compiler-option", "-fmodules")
+    // Kotlin/Native cinterop is generated from the iOS SDK's SwiftPM package
+    // (package swiftPMImport.com.bugsee.library). iOS SDK 7 is not published to CocoaPods.
+    // The dependency is published with the library (the swiftpm-metadata variant), so a
+    // consumer's Kotlin Gradle plugin links Bugsee into its tests and framework and adds the
+    // package to the app through its linkage package (integrateLinkagePackage).
+    @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    swiftPMDependencies {
+        iosMinimumDeploymentTarget.set("15.0")
+        // .swiftpm-locks is shared by the whole build: with any local package it would record the
+        // local path, so leave it alone.
+        if (usesLocalIosPackage) {
+            packageResolvedSynchronization = noSynchronization()
         }
-
-        /*
-         * If you want to debug Bugsee XCF,
-         * then create local Bugsee pod,
-         * and use below pod module description
-         */
-//        pod("Bugsee") {
-//            version = "26.0.0"
-//            source = path(project.file("/Users/dsheikherev/WorkDir/Cocoapods/Local/Bugsee"))
-//            extraOpts += listOf("-compiler-option", "-fmodules")
-//        }
-
-        ios.deploymentTarget = "12.0"
-    }
-
-    // Fix for Xcode 16.4 compatibility issues
-    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget> {
-        binaries.all {
-            // Remove problematic compiler args
+        val localPackage = bugseeIosLocalPackage
+        if (localPackage != null) {
+            localSwiftPackage(
+                directory = rootProject.layout.projectDirectory.dir(localPackage),
+                products = listOf("Bugsee"),
+            )
+        } else {
+            swiftPackage(
+                url = url("https://github.com/bugsee/spm.git"),
+                version = exact(libs.versions.bugsee.ios.get()),
+                products = listOf(product("Bugsee")),
+            )
         }
     }
 }
 
 // Generates a `com.bugsee.kmp.BuildKonfig` object in commonMain with compile-time
-// constants. `libraryVersion` is consumed by BugseeLaunchOptions.getWrapperInfo()
-// so the value reported to the Bugsee backend always matches the published artifact.
+// constants. `libraryVersion` is consumed by BugseeWrapperInfo, so the version reported to the
+// Bugsee backend always matches the published artifact.
 buildkonfig {
     packageName = "com.bugsee.kmp"
     defaultConfigs {
@@ -181,25 +201,6 @@ tasks.withType<AbstractTestTask> {
     }
 }
 
-android {
-    namespace = "com.bugsee.kmp"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
-    defaultConfig {
-        minSdk = libs.versions.android.minSdk.get().toInt()
-    }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-    }
-    
-    testOptions {
-        unitTests {
-            isIncludeAndroidResources = true
-            isReturnDefaultValues = true
-        }
-    }
-}
-
 // Maven Central publishing via the vanniktech maven-publish plugin.
 //
 // Required local setup (in ~/.gradle/gradle.properties — NOT this repo):
@@ -212,18 +213,29 @@ android {
 // Generate the user token at https://central.sonatype.com/account
 // Export a legacy secring.gpg with:  gpg --export-secret-keys -o ~/.gnupg/secring.gpg
 //
+// CI (GitHub Actions) cannot put a keyring file in a secret, so it signs in memory
+// instead. The plugin picks these up and prefers them over the classic keys above:
+//   ORG_GRADLE_PROJECT_signingInMemoryKey=<ASCII-armored GPG private key block>
+//   ORG_GRADLE_PROJECT_signingInMemoryKeyPassword=<GPG key passphrase>
+// See .github/CI.md.
+//
 // Publish steps:
 //   1. ./gradlew :library:publishToMavenLocal           (smoke test, writes to ~/.m2)
 //   2. ./gradlew :library:publishAndReleaseToMavenCentral (uploads + auto-releases)
+refusePublishingWithLocalIosPackage()
+
 mavenPublishing {
-    // Target the new Central Portal (https://central.sonatype.com), not the legacy OSSRH.
-    publishToMavenCentral(SonatypeHost.CENTRAL_PORTAL)
+    // The Central Portal (https://central.sonatype.com), the only Maven Central target since
+    // OSSRH was shut down.
+    publishToMavenCentral()
 
     // GPG-sign every publication (KMP root + android + iosarm64 + sources/javadoc).
     // Central Portal rejects unsigned artifacts, but local smoke tests
     // (./gradlew :library:publishToMavenLocal) shouldn't require GPG keys.
-    // Sign only when a signing key is configured.
-    if (providers.gradleProperty("signing.keyId").isPresent) {
+    // Sign only when a signing key is configured (classic keyring locally, in-memory key on CI).
+    if (providers.gradleProperty("signing.keyId").isPresent ||
+        providers.gradleProperty("signingInMemoryKey").isPresent
+    ) {
         signAllPublications()
     }
 
@@ -240,8 +252,8 @@ mavenPublishing {
 
         licenses {
             license {
-                name = "Proprietary"
-                url = "https://bugsee.com/tos/"
+                name = "MIT License"
+                url = "https://opensource.org/licenses/MIT"
             }
         }
 

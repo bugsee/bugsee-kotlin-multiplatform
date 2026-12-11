@@ -1,0 +1,54 @@
+name: Setup toolchains
+description: >-
+  Pin Xcode and the JDK on a GitHub-hosted macOS runner and restore the Gradle
+  and Kotlin/Native caches. The Android SDK comes preinstalled.
+
+inputs:
+  xcode-version:
+    description: Xcode to select; must exist as /Applications/Xcode_<version>.app on the image.
+    required: false
+    # Kotlin/Native 2.4.21 is built against Xcode 26.4, and of the hosted images
+    # only macos-26 carries a 26.4.x. Pinned rather than trusting the image
+    # default (26.6 there); move it together with the Kotlin version.
+    default: '26.4.1'
+
+runs:
+  using: composite
+  steps:
+    # Explicit, so a runner-image default bump cannot silently change the
+    # toolchain that builds the published iOS klibs.
+    - name: Select Xcode
+      shell: bash
+      env:
+        XCODE_VERSION: ${{ inputs.xcode-version }}
+      run: |
+        set -euo pipefail
+        app="/Applications/Xcode_${XCODE_VERSION}.app"
+        if [ ! -d "$app" ]; then
+          echo "::error::$app is not on this runner image. Pick one listed at https://github.com/actions/runner-images/tree/main/images/macos"
+          exit 1
+        fi
+        sudo xcode-select -s "$app/Contents/Developer"
+        xcodebuild -version
+
+    # Gradle 9 and AGP 9 need 17+. The scripts only probe java_home when JAVA_HOME is
+    # unset, so this pins what Gradle runs on.
+    - uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: '21'
+
+    # Caches ~/.gradle. Only pushes to the long-lived branches write it, so PRs
+    # cannot poison it. nextgen writes too: its toolchain differs from main's,
+    # and a PR restores the cache of its base branch.
+    - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/nextgen' }}
+
+    # Kotlin/Native toolchain + dependencies (~1 GB) that Gradle's cache does
+    # not cover. Keyed on the version catalog, which pins the Kotlin version.
+    - uses: actions/cache@v6
+      with:
+        path: ~/.konan
+        key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-

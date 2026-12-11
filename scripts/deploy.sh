@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Publish both KMP modules to Maven Central (Sonatype Central Portal):
+# Publish the KMP modules to Maven Central (Sonatype Central Portal):
 #   com.bugsee:bugsee-kotlin-multiplatform:<version from version.txt>
 #   com.bugsee:bugsee-kotlin-multiplatform-protect:<version from version.txt>
+#   com.bugsee:bugsee-kotlin-multiplatform-feedback:<version from version.txt>
+#   com.bugsee:bugsee-kotlin-multiplatform-compose:<version from version.txt>
 #
 # Targets per module: androidRelease, iosArm64, iosX64, iosSimulatorArm64, kotlinMultiplatform.
 #
@@ -14,16 +16,24 @@
 #   signing.password           # GPG key passphrase
 #   signing.secretKeyRingFile  # absolute path to secring.gpg
 #
+# Alternatively (GitHub Actions — a keyring path cannot live in a secret), sign
+# in memory instead of the classic signing.* keys:
+#   ORG_GRADLE_PROJECT_signingInMemoryKey          # ASCII-armored GPG private key
+#   ORG_GRADLE_PROJECT_signingInMemoryKeyPassword  # GPG key passphrase
+#
 # Release vs SNAPSHOT is controlled by the RELEASE env var (same convention as the
 # legacy bugsee-android SDK):
 #   RELEASE=true  -> publish version.txt value as-is (e.g. 0.1.0)
 #   unset / false -> publish with a -SNAPSHOT suffix (e.g. 0.1.0-SNAPSHOT)
 #
+# A SNAPSHOT can only be published with --local: the Central Portal accepts
+# SNAPSHOTs only for namespaces with snapshots enabled, and com.bugsee does not
+# have them, so a remote SNAPSHOT publish is refused up front (see .github/CI.md).
+#
 # Usage:
-#   scripts/deploy.sh                     # SNAPSHOT publish + tests
-#   RELEASE=true scripts/deploy.sh        # release publish + tests
-#   scripts/deploy.sh --skip-tests        # publish without running tests (dangerous)
-#   scripts/deploy.sh --local             # publishToMavenLocal (smoke test, RELEASE respected)
+#   RELEASE=true scripts/deploy.sh        # tests, then release publish to Maven Central
+#   scripts/deploy.sh --local             # tests, then publishToMavenLocal (smoke test; SNAPSHOT unless RELEASE=true)
+#   <any of the above> --skip-tests       # skip the test run (only when tests already ran on this checkout)
 
 set -euo pipefail
 
@@ -32,7 +42,7 @@ cd "$REPO_ROOT"
 
 # ---------- JAVA_HOME ----------
 if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1; then
-    for v in 21 17 11; do
+    for v in 21 17; do
         candidate="$(/usr/libexec/java_home -v "$v" 2>/dev/null || true)"
         if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
             export JAVA_HOME="$candidate"
@@ -41,7 +51,7 @@ if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1;
     done
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
-    echo "error: JDK 11+ required" >&2
+    echo "error: JDK 17+ required" >&2
     exit 1
 fi
 
@@ -90,11 +100,17 @@ else
 fi
 export RELEASE="$RELEASE_FLAG"
 
-MODULES=(":library" ":library-protect")
+MODULES=(":library" ":library-protect" ":library-feedback" ":library-compose")
 echo "RELEASE=$RELEASE_FLAG  ->  publishing $EFFECTIVE_VERSION for: ${MODULES[*]}"
 
 # ---------- credential sanity check (remote publish only) ----------
 if [ "$LOCAL_ONLY" = "0" ]; then
+    if [ "$RELEASE_FLAG" != "true" ]; then
+        echo "error: cannot publish $EFFECTIVE_VERSION to Maven Central — snapshots are not enabled for the com.bugsee namespace on the Central Portal" >&2
+        echo "       set RELEASE=true for a release, or pass --local for a SNAPSHOT smoke test" >&2
+        exit 1
+    fi
+
     HOME_GRADLE_PROPS="${GRADLE_USER_HOME:-$HOME/.gradle}/gradle.properties"
     missing=()
     # Maven portal credentials: env vars OR gradle.properties.
@@ -104,12 +120,19 @@ if [ "$LOCAL_ONLY" = "0" ]; then
             missing+=("$key")
         fi
     done
-    # Classic signing.* keys: gradle.properties only (dots block env-var export).
-    for key in signing.keyId signing.password signing.secretKeyRingFile; do
-        if ! grep -qE "^[[:space:]]*${key//./\\.}=" "$HOME_GRADLE_PROPS" 2>/dev/null; then
-            missing+=("$key")
+    if [ -n "${ORG_GRADLE_PROJECT_signingInMemoryKey:-}" ]; then
+        # In-memory signing (CI): the key is set, so only its passphrase can be missing.
+        if [ -z "${ORG_GRADLE_PROJECT_signingInMemoryKeyPassword:-}" ]; then
+            missing+=("signingInMemoryKeyPassword")
         fi
-    done
+    else
+        # Classic signing.* keys: gradle.properties only (dots block env-var export).
+        for key in signing.keyId signing.password signing.secretKeyRingFile; do
+            if ! grep -qE "^[[:space:]]*${key//./\\.}=" "$HOME_GRADLE_PROPS" 2>/dev/null; then
+                missing+=("$key")
+            fi
+        done
+    fi
     if [ "${#missing[@]}" -gt 0 ]; then
         echo "error: missing credentials: ${missing[*]}" >&2
         echo "       add them to $HOME_GRADLE_PROPS (or export ORG_GRADLE_PROJECT_* for maven keys)" >&2

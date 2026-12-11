@@ -107,7 +107,7 @@ class CommonBugseeTest {
     @Test
     fun `test BugseeFrameRate fromIntValue with invalid values`() {
         assertEquals(BugseeFrameRate.High, BugseeFrameRate.fromIntValue(0))
-        assertEquals(BugseeFrameRate.High, BugseeFrameRate.fromIntValue(4))
+        assertEquals(BugseeFrameRate.High, BugseeFrameRate.fromIntValue(99))
         assertEquals(BugseeFrameRate.High, BugseeFrameRate.fromIntValue(-1))
         assertEquals(BugseeFrameRate.High, BugseeFrameRate.fromIntValue(null))
     }
@@ -115,7 +115,7 @@ class CommonBugseeTest {
     @Test
     fun `test BugseeFrameRate fromIntValue with custom default`() {
         assertEquals(BugseeFrameRate.Low, BugseeFrameRate.fromIntValue(0, BugseeFrameRate.Low))
-        assertEquals(BugseeFrameRate.Medium, BugseeFrameRate.fromIntValue(4, BugseeFrameRate.Medium))
+        assertEquals(BugseeFrameRate.Medium, BugseeFrameRate.fromIntValue(99, BugseeFrameRate.Medium))
     }
 
     // BugseeSecureRectangle Tests
@@ -233,7 +233,51 @@ class CommonBugseeTest {
         assertTrue(report.labels?.isEmpty() ?: false)
     }
 
-    // BugseeExceptionLoggingOptions Tests
+    // BugseeReportOptions and BugseeExceptionOptions Tests
+    @Test
+    fun `report options include the video by default`() {
+        assertTrue(BugseeReportOptions().includeVideo)
+    }
+
+    @Test
+    fun `exception options have no domain and no skipped frames and the video by default`() {
+        val options = BugseeExceptionOptions()
+
+        assertNull(options.domain)
+        assertEquals(0, options.skipFrames)
+        assertTrue(options.includeVideo)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `0_1_x exception options become the exception options the SDKs read`() {
+        val legacy = BugseeExceptionLoggingOptions().apply {
+            exceptionDomain = "test.domain"
+            includeVideo = false
+            labels = arrayListOf("ignored")
+            rules.skipFrames = 3
+            rules.setCustomOption("ignored", 1)
+        }
+
+        val options = legacy.toExceptionOptions()
+
+        assertEquals("test.domain", options.domain)
+        assertEquals(3, options.skipFrames)
+        assertFalse(options.includeVideo)
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `default 0_1_x exception options become the default exception options`() {
+        val options = BugseeExceptionLoggingOptions().toExceptionOptions()
+
+        assertNull(options.domain)
+        assertEquals(0, options.skipFrames)
+        assertTrue(options.includeVideo)
+    }
+
+    // BugseeExceptionLoggingOptions Tests (deprecated, kept from 0.1.x)
+    @Suppress("DEPRECATION")
     @Test
     fun `test BugseeExceptionLoggingOptions default values`() {
         val options = BugseeExceptionLoggingOptions()
@@ -244,6 +288,7 @@ class CommonBugseeTest {
         assertNotNull(options.rules)
     }
 
+    @Suppress("DEPRECATION")
     @Test
     fun `test BugseeExceptionLoggingOptions with values`() {
         val options = BugseeExceptionLoggingOptions()
@@ -258,6 +303,7 @@ class CommonBugseeTest {
         assertEquals("critical", options.labels?.get(1))
     }
 
+    @Suppress("DEPRECATION")
     @Test
     fun `test BugseeExceptionLoggingOptions MergingRules`() {
         val options = BugseeExceptionLoggingOptions()
@@ -277,6 +323,7 @@ class CommonBugseeTest {
         assertEquals("testValue", map["testKey"])
     }
 
+    @Suppress("DEPRECATION")
     @Test
     fun `test BugseeExceptionLoggingOptions MergingRules with null values`() {
         val options = BugseeExceptionLoggingOptions()
