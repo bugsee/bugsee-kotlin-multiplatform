@@ -24,7 +24,7 @@ compose-multiplatform = "1.12.2"
 # needs compileSdk 37 and AGP 9.1+, and publishes no iosX64, which the libraries still build).
 # library-compose reaches compose-ui internals for the iOS view hierarchy:
 # scripts/test-compose-versions.sh checks newer versions against them.
-compose-multiplatform-libraries = "1.9.3"
+compose-multiplatform-libraries = "1.13.0"
 # Compose Material 3 for Compose Multiplatform has its own versions; 1.9.0 is the one the
 # Compose Multiplatform 1.12 plugin maps compose.material3 to.
 compose-material3 = "1.9.0"
