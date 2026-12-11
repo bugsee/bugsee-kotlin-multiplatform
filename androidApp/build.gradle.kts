@@ -1,0 +1,77 @@
+import com.bugsee.gradle.SampleBugseeConfig
+import com.bugsee.gradle.localProperty
+import com.bugsee.gradle.sampleBugseeEndpoint
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+// The Android app of the sample. Since AGP 9 an Android application module cannot also apply
+// Kotlin Multiplatform, so the shared UI lives in :composeApp (an Android-KMP library that also
+// builds the iOS framework) and this module holds only the Android entry point. Kotlin is built
+// into AGP 9, so no Kotlin Android plugin is applied.
+plugins {
+    alias(libs.plugins.androidApplication)
+    alias(libs.plugins.composeMultiplatform)
+    alias(libs.plugins.composeCompiler)
+
+    alias(libs.plugins.bugsee.gradle.plugin)
+}
+
+// The NDK crash handler, which captureCrashSignals configures on Android. It is in the sample by
+// default; set bugsee.sample.ndk=false (-P, or in local.properties) to build the app without it.
+// The Bugsee Gradle plugin adds bugsee-android-ndk as a version range when its ndk block is
+// enabled; the catalog dependency below keeps it on the core SDK's version.
+val sampleWithNdk: Boolean = localProperty("bugsee.sample.ndk")?.trim()?.toBoolean() ?: true
+
+
+android {
+    namespace = "com.bugsee.kmp.sample"
+    compileSdk = libs.versions.sample.compileSdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "com.bugsee.kmp.sample"
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        targetSdk = libs.versions.android.targetSdk.get().toInt()
+        versionCode = 1
+        versionName = "1.0"
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    // The app token and API base come from local.properties (see SampleBugseeConfig), as in the
+    // app itself. Without a token the plugin uploads nothing.
+    bugsee {
+        localProperty(SampleBugseeConfig.ANDROID_TOKEN)?.let { appToken(it) }
+        sampleBugseeEndpoint?.let { endpoint = it }
+        debug = true                         // enable plugin debug logging
+        ndk {                                 // adds bugsee-android-ndk, uploads NDK debug symbols
+            enabled.set(sampleWithNdk)
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_11)
+    }
+}
+
+dependencies {
+    if (sampleWithNdk) {
+        implementation(libs.bugsee.android.ndk)
+    }
+    implementation(project(":composeApp"))
+    // OkHttp capture, including the WebSocket test's OkHttp WebSockets. The Bugsee Gradle plugin
+    // adds network extensions only for dependencies it sees in this module, not in :composeApp.
+    implementation(libs.bugsee.android.okhttp)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+}

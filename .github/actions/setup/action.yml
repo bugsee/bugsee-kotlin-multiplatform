@@ -1,14 +1,16 @@
 name: Setup toolchains
 description: >-
   Pin Xcode and the JDK on a GitHub-hosted macOS runner and restore the Gradle
-  and Kotlin/Native caches. Android SDK and CocoaPods come preinstalled.
+  and Kotlin/Native caches. The Android SDK comes preinstalled.
 
 inputs:
   xcode-version:
     description: Xcode to select; must exist as /Applications/Xcode_<version>.app on the image.
     required: false
-    # gradle.properties carries Xcode 16.4 compatibility workarounds.
-    default: '16.4'
+    # Kotlin/Native 2.4.21 is built against Xcode 26.4, and of the hosted images
+    # only macos-26 carries a 26.4.x. Pinned rather than trusting the image
+    # default (26.6 there); move it together with the Kotlin version.
+    default: '26.4.1'
 
 runs:
   using: composite
@@ -28,18 +30,20 @@ runs:
         fi
         sudo xcode-select -s "$app/Contents/Developer"
         xcodebuild -version
-        echo "CocoaPods $(pod --version)"
 
-    # AGP 8.x needs 17+. The scripts only probe java_home when JAVA_HOME is
+    # Gradle 9 and AGP 9 need 17+. The scripts only probe java_home when JAVA_HOME is
     # unset, so this pins what Gradle runs on.
     - uses: actions/setup-java@v6
       with:
         distribution: temurin
         java-version: '21'
 
-    # Caches ~/.gradle; only the default branch writes the cache, so PRs cannot
-    # poison it.
+    # Caches ~/.gradle. Only pushes to the long-lived branches write it, so PRs
+    # cannot poison it. nextgen writes too: its toolchain differs from main's,
+    # and a PR restores the cache of its base branch.
     - uses: gradle/actions/setup-gradle@v6
+      with:
+        cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/nextgen' }}
 
     # Kotlin/Native toolchain + dependencies (~1 GB) that Gradle's cache does
     # not cover. Keyed on the version catalog, which pins the Kotlin version.

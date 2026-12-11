@@ -1,65 +1,98 @@
 package com.bugsee.kmp.internal
 
-import android.app.Application
 import android.view.View
 import com.bugsee.kmp.*
-import com.bugsee.library.attachment.CustomAttachment
-import com.bugsee.library.attachment.ExtendedReport
-import com.bugsee.library.attachment.Report
-import com.bugsee.library.attachment.ReportAttachmentsProvider
-import com.bugsee.library.data.IssueSeverity
-import com.bugsee.library.lifecycle.LifecycleEventTypes
-import com.bugsee.library.logs.BugseeLog
-import com.bugsee.library.logs.LogListener
-import com.bugsee.library.network.NetworkEventListener
-import com.bugsee.library.network.data.BugseeNetworkEvent
-import com.bugsee.library.send.OnChangeReportFieldsListener
-import com.bugsee.library.send.ReportFields
-import com.bugsee.library.send.ReportFieldsFilter
+import com.bugsee.library.contracts.common.Callback1
+import com.bugsee.library.contracts.exchange.EventFilter
+import com.bugsee.library.contracts.exchange.LogEvent
+import com.bugsee.library.contracts.exchange.NetworkEvent
+import com.bugsee.library.contracts.lifecycle.LifecycleEventListener
+import com.bugsee.library.contracts.reporting.Report
+import com.bugsee.library.contracts.reporting.ReportCreationListener
+import com.bugsee.library.contracts.reporting.ReportHandler
+import java.io.Serializable
 
 private typealias BugseeSDK = com.bugsee.library.Bugsee
 
 public actual class BugseeInternal {
 
+    private companion object {
+        private const val TAG = "BugseeInternal"
+        private const val LAUNCH_WITHOUT_CONTEXT_FAILED =
+            "launch: Bugsee was not launched. The KMP context provider has not run in this process (it runs " +
+                "in the app's main process only, if the app keeps it), so the SDK looked for the application " +
+                "context itself; the \"Bugsee\" logcat tag says why the launch failed"
+        private const val REPORT_NOT_CREATED =
+            "createReport: the SDK created no report (Bugsee is stopped, launching or stopping, or the " +
+                "report could not be prepared); the provider is not called"
+    }
+
+    // Registered before any launch, so every session carries the wrapper metadata (sdk.wrapper),
+    // also one started by launch(apiKey) or relaunch() without options. The SDK holds it strongly;
+    // it is kept here too, as the instance this object registered.
+    internal val wrapperAdapter = BugseeWrapperAdapter()
+
+    init {
+        BugseeSDK.setWrapper(wrapperAdapter)
+    }
+
+    // Read on the SDK's report-handler thread, written from the caller's thread.
+    @Volatile
     private var reportFieldsFiller: BugseeReportFieldsFiller? = null
+    @Volatile
     private var reportFieldsFilter: BugseeReportFieldsFilter? = null
+    @Volatile
+    private var attachmentsProvider: BugseeAttachmentsProvider? = null
 
-    public actual val appearance: BugseeAppearance
-        get() = BugseeAppearance(BugseeSDK.getAppearance())
+    // The SDK appearance is a process-wide singleton; one wrapper keeps wrapper-side state
+    // (notificationTitleResId) stable across accesses.
+    public actual val appearance: BugseeAppearance by lazy { BugseeAppearance(BugseeSDK.getAppearance()) }
 
-    // Launch methods - these are already working
+    // Launch methods
+    // A raw map goes through BugseeLaunchOptions, as on iOS: defaults and type checks.
     public actual fun launch(apiKey: String, options: Map<String, Any>?) {
-        val context = applicationContext ?: run {
-            Logger.d("BugseeInternal", "Bugsee KMP: cannot launch() — applicationContext is not gathered")
-            return
-        }
-
-        val app: Application = context as Application
-        BugseeSDK.launch(app, apiKey, options?.let { HashMap(it) } ?: HashMap())
+        launch(apiKey, options?.let { BugseeLaunchOptions(it) })
     }
 
     public actual fun launch(apiKey: String) {
-        val context = applicationContext ?: run {
-            Logger.d("BugseeInternal", "Bugsee KMP: cannot launch() — applicationContext is not gathered")
-            return
-        }
-
-        val app: Application = context as Application
-        BugseeSDK.launch(app, apiKey)
+        BugseeSDK.launch(apiKey)
     }
 
     public actual fun launch(apiKey: String, options: BugseeLaunchOptions?) {
-        val context = applicationContext ?: run {
-            Logger.d("BugseeInternal", "Bugsee KMP: cannot launch() — applicationContext is not gathered")
+        launchWithCompletion(apiKey, options, null)
+    }
+
+    public actual fun launch(apiKey: String, options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        launchWithCompletion(apiKey, options, onComplete)
+    }
+
+    private fun launchWithCompletion(apiKey: String, options: BugseeLaunchOptions?, onComplete: ((Boolean) -> Unit)?) {
+        val map = BugseeAndroidUtils.toSerializableMap(options?.toMap(), "launch")
+        val context = applicationContext
+        if (context != null && onComplete == null) {
+            BugseeSDK.launch(context, apiKey, map)
             return
         }
 
-        val app: Application = context as Application
-        BugseeSDK.launch(app, apiKey, if (options != null) HashMap(options.toMap()) else HashMap())
+        // Without a context: BugseeContextProvider runs in the app's main process only, and an app
+        // can remove it. The SDK then finds the context itself, as for launch(apiKey): from its own
+        // init provider, or through reflection in another process (BugseeInternal.java:238-246). A
+        // launch it refuses for want of a context is logged at info level only (:243-244), so a
+        // failure is a warning here.
+        BugseeSDK.launch(context, apiKey, map, Callback1 { launched ->
+            if (context == null && launched != true) {
+                Logger.w(TAG, LAUNCH_WITHOUT_CONTEXT_FAILED)
+            }
+            if (onComplete != null) runAppCompletion("launch") { onComplete(launched == true) }
+        })
     }
 
     public actual fun stop() {
         BugseeSDK.stop()
+    }
+
+    public actual fun stop(onStopped: () -> Unit) {
+        BugseeSDK.stop(Runnable { runAppCompletion("stop") { onStopped() } })
     }
 
     public actual fun relaunch() {
@@ -67,57 +100,21 @@ public actual class BugseeInternal {
     }
 
     public actual fun relaunch(options: BugseeLaunchOptions?) {
-        BugseeSDK.relaunch(if (options != null) HashMap(options.toMap()) else HashMap())
+        BugseeSDK.relaunch(BugseeAndroidUtils.toSerializableMap(options?.toMap(), "relaunch"))
     }
 
+    // Like launch: a raw map goes through BugseeLaunchOptions.
     public actual fun relaunch(options: Map<String, Any>?) {
-        BugseeSDK.relaunch(options?.let { HashMap(it) } ?: HashMap())
+        relaunch(options?.let { BugseeLaunchOptions(it) })
     }
 
-
-    // Feedback methods
-    public actual fun showFeedback() {
-        val context = applicationContext ?: run {
-            Logger.d("BugseeInternal", "Bugsee KMP: cannot launch() — applicationContext is not gathered")
-            return
-        }
-
-        val app: Application = context as Application
-        BugseeSDK.showFeedbackActivity(app)
+    public actual fun relaunch(options: BugseeLaunchOptions?, onComplete: (Boolean) -> Unit) {
+        BugseeSDK.relaunch(
+            BugseeAndroidUtils.toSerializableMap(options?.toMap(), "relaunch"),
+            Callback1 { relaunched -> runAppCompletion("relaunch") { onComplete(relaunched == true) } },
+        )
     }
 
-    public actual fun setOnNewFeedbackListener(listener: BugseeFeedbackEventListener) {
-        BugseeSDK.setOnNewFeedbackListener(listener)
-    }
-
-    public actual fun setDefaultFeedbackGreeting(greeting: String) {
-        BugseeSDK.setDefaultFeedbackGreeting(greeting)
-    }
-
-    // Network logging methods
-//    public actual fun addNetworkLoggingToOkHttpBuilder(clientBuilder: OkHttpClient.Builder): OkHttpClient.Builder {
-//        return BugseeSDK.addNetworkLoggingToOkHttpBuilder(clientBuilder)
-//    }
-//
-//    public actual fun addNetworkLoggingToOkHttpClient(client: com.squareup.okhttp.OkHttpClient) {
-//        BugseeSDK.addNetworkLoggingToOkHttpClient(client)
-//    }
-//
-//    public actual fun addNetworkLoggingToKtorHttpClient(client: HttpClient) {
-//        BugseeSDK.addNetworkLoggingToKtorHttpClient(client)
-//    }
-//
-//    public actual fun addNetworkLoggingToPicassoDownloader(downloader: OkHttp3Downloader): Boolean {
-//        return BugseeSDK.addNetworkLoggingToPicassoDownloader(downloader)
-//    }
-//
-//    public actual fun newOkHttpWrappedWebSocket(
-//        okHttpClient: OkHttpClient,
-//        request: Request,
-//        listener: WebSocketListener
-//    ): WebSocket {
-//        return BugseeSDK.newOkHttpWrappedWebSocket(okHttpClient, request, listener)
-//    }
 
 
     // Logging methods
@@ -128,12 +125,12 @@ public actual class BugseeInternal {
     public actual fun log(message: String, level: BugseeLogLevel) {
         BugseeSDK.log(
             message,
-            BugseeAndroidUtils.Companion.convertLogLevel(level)
+            BugseeAndroidUtils.convertLogLevel(level)
         )
     }
 
     public actual fun trace(traceName: String, value: Any) {
-        BugseeSDK.trace(traceName, value)
+        BugseeSDK.trace(traceName, sdkValue(value))
     }
 
 
@@ -148,7 +145,7 @@ public actual class BugseeInternal {
             return
         }
 
-        BugseeSDK.event(eventName, HashMap(params))
+        BugseeSDK.event(eventName, eventParams(params))
     }
 
 
@@ -165,7 +162,7 @@ public actual class BugseeInternal {
         BugseeSDK.showReportDialog(
             summary,
             description,
-            BugseeAndroidUtils.Companion.convertSeverity(severity)
+            BugseeAndroidUtils.convertSeverity(severity)
         )
     }
 
@@ -183,7 +180,7 @@ public actual class BugseeInternal {
         BugseeSDK.showReportDialog(
             summary,
             description,
-            IssueSeverity.fromIntValue(severity.getLevel()),
+            BugseeAndroidUtils.convertSeverity(severity),
             ArrayList(labels)
         )
     }
@@ -191,7 +188,7 @@ public actual class BugseeInternal {
 
     // Bug report upload methods
     public actual fun upload(summary: String, description: String, severity: BugseeSeverity) {
-        BugseeSDK.upload(summary, description, BugseeAndroidUtils.Companion.convertSeverity(severity))
+        BugseeSDK.upload(summary, description, BugseeAndroidUtils.convertSeverity(severity))
     }
 
     public actual fun upload(
@@ -208,7 +205,7 @@ public actual class BugseeInternal {
         BugseeSDK.upload(
             summary,
             description,
-            BugseeAndroidUtils.Companion.convertSeverity(severity),
+            BugseeAndroidUtils.convertSeverity(severity),
             ArrayList(labels)
         )
     }
@@ -218,14 +215,21 @@ public actual class BugseeInternal {
         description: String,
         severity: BugseeSeverity,
         labels: List<String>?,
-        includeVideo: Boolean
+        options: BugseeReportOptions
     ) {
+        // includeVideo is the only field of BugseeReportOptions, so at its default (true) the SDK
+        // call needs no options. A new field must be added to this check and to the
+        // sdkReportOptions call below.
+        if (options.includeVideo) {
+            upload(summary, description, severity, labels)
+            return
+        }
         BugseeSDK.upload(
             summary,
             description,
-            BugseeAndroidUtils.Companion.convertSeverity(severity),
-            if (labels == null) ArrayList() else ArrayList(labels),
-            includeVideo
+            BugseeAndroidUtils.convertSeverity(severity),
+            labels?.let { ArrayList(it) },
+            sdkReportOptions(includeVideo = options.includeVideo)
         )
     }
 
@@ -235,17 +239,17 @@ public actual class BugseeInternal {
         BugseeSDK.logException(ex)
     }
 
-    public actual fun logException(ex: Throwable, options: BugseeExceptionLoggingOptions?) {
-        BugseeSDK.logException(ex, BugseeAndroidUtils.Companion.convertExceptionLoggingOptions(options))
+    public actual fun logException(ex: Throwable, options: BugseeExceptionOptions) {
+        BugseeSDK.logException(ex, sdkReportOptions(options.includeVideo, options.domain, options.skipFrames))
     }
 
     // Privacy control methods
     public actual fun pause() {
-        BugseeSDK.pause()
+        BugseeSDK.startBlackout()
     }
 
     public actual fun resume() {
-        BugseeSDK.resume()
+        BugseeSDK.endBlackout()
     }
 
 
@@ -255,104 +259,83 @@ public actual class BugseeInternal {
     }
 
     // Secure view methods
+    // A fragment goes to the SDK's Object overloads, which take AndroidX fragments only.
     public actual fun addSecureView(view: Any?) {
-        if (view is View) {
-            BugseeSDK.addSecureView(view)
-        } else {
-            Logger.e(
-                "BugseeInternal",
-                "addSecureView: expected android.view.View on Android, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+        when {
+            view is View -> BugseeSDK.addSecureView(view)
+            view != null && AndroidXFragment.isFragment(view) -> BugseeSDK.addSecureView(view)
+            else -> Logger.e(TAG, unsupportedSecureView("addSecureView", view))
         }
     }
 
     public actual fun removeSecureView(view: Any?) {
-        if (view is View) {
-            BugseeSDK.removeSecureView(view)
-        } else {
-            Logger.e(
-                "BugseeInternal",
-                "removeSecureView: expected android.view.View on Android, got ${view?.let { it::class.simpleName } ?: "null"} — ignoring"
-            )
+        when {
+            view is View -> BugseeSDK.removeSecureView(view)
+            view != null && AndroidXFragment.isFragment(view) -> BugseeSDK.removeSecureView(view)
+            else -> Logger.e(TAG, unsupportedSecureView("removeSecureView", view))
         }
     }
 
+    private fun unsupportedSecureView(method: String, view: Any?): String =
+        "$method: expected android.view.View or androidx.fragment.app.Fragment on Android, " +
+            "got ${view?.let { it::class.simpleName ?: it.javaClass.name } ?: "null"} — ignoring"
+
 
     // Filter and listener methods
+    // 7.x filters are callback-based: callback.run(event) keeps the (mutated) event,
+    // callback.run(null) drops it. A filter that throws drops the event, as the SDK does, and
+    // reports its first failure once (FilterFailureReporter).
     public actual fun setNetworkEventFilter(filter: BugseeNetworkFilter?) {
         if (filter == null) {
             BugseeSDK.setNetworkEventFilter(null)
             return
         }
 
-        BugseeSDK.setNetworkEventFilter(
-            object : com.bugsee.library.network.NetworkEventFilter {
-                override fun filter(
-                    p0: BugseeNetworkEvent?,
-                    p1: NetworkEventListener?
-                ) {
-                    try {
-                        if (p0 == null || p1 == null) {
-                            p1?.onEvent(p0);
-                            return
-                        }
-
-                        val filteredEvent = filter.invoke(
-                            BugseeNetworkEvent(
-                                p0
-                            )
-                        )
-                        if (filteredEvent == null) {
-                            return
-                        }
-
-                        p1?.onEvent(filteredEvent.underlyingEvent)
-                    } catch (e: Exception) {
-                        Logger.e("BugseeInternal", "exception during setNetworkEventFilter execution: ${e.message}")
-                        Bugsee.log("BugseeInternal.android: exception during setNetworkEventFilter execution: ${e.message}", BugseeLogLevel.Warning)
-                        p1?.onEvent(p0)
-                    }
+        val failures = FilterFailureReporter(SdkFilter.Network)
+        BugseeSDK.setNetworkEventFilter(object : EventFilter<NetworkEvent> {
+            override fun filter(event: NetworkEvent, callback: Callback1<NetworkEvent>) {
+                // Timing updates have no 0.1.x stage; don't let a filter written for
+                // BugseeNetworkEventStage.Before drop them.
+                if (event.networkEventType == NetworkEvent.NetworkEventStage.RequestTimingsReceived) {
+                    callback.run(event)
+                    return
                 }
+
+                // Throwable: an Error (TODO(), AssertionError) is not an Exception.
+                val result = try {
+                    filter.invoke(BugseeNetworkEvent(event))?.underlyingEvent
+                } catch (e: Throwable) {
+                    failures.onFailure(e)
+                    null
+                }
+                callback.run(result)
             }
-        )
+        })
     }
+
+    public actual val defaultNetworkSanitizer: BugseeNetworkSanitizer = DefaultNetworkSanitizer
 
     public actual fun setLogFilter(filter: BugseeLogFilter?) {
         if (filter == null) {
-            BugseeSDK.setLogFilter(null)
+            BugseeSDK.setLogEventFilter(null)
             return
         }
 
-        BugseeSDK.setLogFilter(
-            object : com.bugsee.library.logs.LogFilter {
-                override fun filter(
-                    p0: BugseeLog?,
-                    p1: LogListener?
-                ) {
-                    try {
-                        if (p0 == null || p1 == null) {
-                            p1?.onLog(p0);
-                            return
-                        }
-
-                        val filteredEvent = filter.invoke(
-                            BugseeLogEvent(
-                                p0
-                            )
-                        )
-                        if (filteredEvent == null) {
-                            return
-                        }
-
-                        p1.onLog(filteredEvent.underlyingEvent)
-                    } catch (e: Exception) {
-                        Logger.e("BugseeInternal", "exception during setLogFilter execution: ${e.message}")
-                        Bugsee.log("BugseeInternal: exception during setLogFilter execution: ${e.message}", BugseeLogLevel.Warning)
-                        p1?.onLog(p0)
-                    }
+        // A filter that throws drops the line, as the SDK does. Each filter reports its first
+        // failure once, and not through logcat from here: the SDK reads logcat back through this
+        // filter (see FilterFailureReporter).
+        val failures = FilterFailureReporter(SdkFilter.Log)
+        BugseeSDK.setLogEventFilter(object : EventFilter<LogEvent> {
+            override fun filter(event: LogEvent, callback: Callback1<LogEvent>) {
+                val result = try {
+                    filter.invoke(BugseeLogEvent(event))?.underlyingEvent
+                } catch (e: Throwable) {
+                    failures.onFailure(e)
+                    null
                 }
+                callback.run(result)
             }
-        )
+        })
     }
 
     public actual fun setLifecycleEventsListener(listener: BugseeLifecycleEventListener?) {
@@ -361,41 +344,45 @@ public actual class BugseeInternal {
             return
         }
 
-        BugseeSDK.setLifecycleEventsListener(
-            object : com.bugsee.library.lifecycle.LifecycleEventListener {
-                override fun onEvent(p0: LifecycleEventTypes?) {
-                    if (p0 == null) {
-                        return
-                    }
+        BugseeSDK.setLifecycleEventsListener(object : LifecycleEventListener {
+            override fun onEvent(event: String, payload: Any?) {
+                val converted = BugseeAndroidUtils.convertLifecycleEvent(event) ?: return
 
-                    try {
-                        listener.invoke(BugseeAndroidUtils.Companion.convertLifecycleEvent(p0))
-                    } catch (e: Exception) {
-                        Logger.e("BugseeInternal", "exception during setLifecycleEventsListener execution: ${e.message}")
-                        Bugsee.log("BugseeInternal.android: exception during setLifecycleEventsListener execution: ${e.message}", BugseeLogLevel.Warning)
-                    }
+                // Throwable: the SDK calls this on its own thread with no catch, so anything that
+                // escapes crashes the app.
+                try {
+                    listener.invoke(converted)
+                } catch (e: Throwable) {
+                    Logger.e(TAG, "exception during setLifecycleEventsListener execution", e)
                 }
             }
-        )
+        })
     }
 
-    // User management methods
-    public actual fun setEmail(email: String) {
-        BugseeSDK.setEmail(email)
+    // User identification
+    public actual fun setUserIdentifier(userIdentifier: String?) {
+        val value = UserIdentifierPolicy.forSet(userIdentifier)
+        if (value == null) {
+            BugseeSDK.clearUserIdentifier()
+        } else {
+            BugseeSDK.setUserIdentifier(value)
+        }
     }
 
-    public actual fun getEmail(): String? {
-        return BugseeSDK.getEmail()
+    public actual fun getUserIdentifier(): String? {
+        return UserIdentifierPolicy.forGet(BugseeSDK.getUserIdentifier())
     }
 
-    public actual fun clearEmail() {
-        BugseeSDK.setEmail(null)
+    public actual fun clearUserIdentifier() {
+        BugseeSDK.clearUserIdentifier()
     }
 
 
     // Attribute methods
+    // attributeValue returns a String or a boxed number or Boolean, all Serializable.
     public actual fun setAttribute(name: String, value: Any) {
-        BugseeSDK.setAttribute(name, value)
+        val sdkValue = attributeValue(name, value) ?: return
+        BugseeSDK.setAttribute(name, sdkValue as Serializable)
     }
 
     public actual fun clearAttribute(name: String) {
@@ -412,119 +399,146 @@ public actual class BugseeInternal {
 
 
     // Report attachments provider
+    @Synchronized
     public actual fun setReportAttachmentsProvider(provider: BugseeAttachmentsProvider?) {
-        if (provider == null) {
-            BugseeSDK.setReportAttachmentsProvider(null)
-            return
-        }
-
-        BugseeSDK.setReportAttachmentsProvider(
-            object : ReportAttachmentsProvider {
-                override fun getAttachments(p0: Report?): ArrayList<CustomAttachment?>? {
-                    if (p0 == null) {
-                        return null
-                    }
-
-                    val gatheredAttachments = provider.invoke(BugseeAndroidUtils.convertReport(p0))
-                    if (gatheredAttachments == null) {
-                        return null
-                    }
-
-                    return ArrayList(gatheredAttachments.map(BugseeAndroidUtils.Companion::convertAttachment))
-                }
-            }
-        )
+        attachmentsProvider = provider
+        synchronizeReportHandler()
     }
 
 
     // Data management
+    // 6.x deleted everything collected; deleting intermediate capture data and unsent report
+    // bundles keeps that behavior.
     public actual fun deleteCollectedDataOnDevice(deletionEventListener: EventHandler<Boolean>?) {
-        BugseeSDK.deleteCollectedDataOnDevice(deletionEventListener)
+        BugseeSDK.deleteCollectedDataOnDevice(
+            true,
+            true,
+            deletionEventListener?.let { listener ->
+                Callback1<Boolean> {
+                    try {
+                        listener.invoke(it == true)
+                    } catch (e: Throwable) {
+                        Logger.e(TAG, "deleteCollectedDataOnDevice: the listener threw", e)
+                    }
+                }
+            }
+        )
     }
 
 
     // Extended report methods
-    public actual fun createReport(provider: BugseeExtendedReportProvider) {
-        BugseeSDK.createReport(
-            object : com.bugsee.library.Bugsee.ExtendedReportCreatedListener {
-                override fun onCreated(p0: ExtendedReport?) {
-                    if (p0 == null) {
-                        Logger.d("BugseeInternal", "createReport: native SDK returned null, provider not invoked")
-                        return
-                    }
-
-                    provider.invoke(BugseeAndroidUtils.Companion.convertExtendedReport(p0))
+    public actual fun createReport(provider: BugseeExtendedReportProvider, onNotCreated: (() -> Unit)?) {
+        // The SDK calls this on the main thread with no catch; a throw is logged, as on iOS.
+        BugseeSDK.createReport(ReportCreationListener { report ->
+            try {
+                if (report == null) {
+                    Logger.w(TAG, REPORT_NOT_CREATED)
+                    onNotCreated?.invoke()
+                } else {
+                    provider.invoke(BugseeExtendedReport(report))
                 }
+            } catch (e: Throwable) {
+                Logger.e(TAG, "createReport: a callback threw", e)
             }
-        )
+        })
     }
 
     public actual fun upload(report: BugseeExtendedReport) {
-        BugseeSDK.upload(BugseeAndroidUtils.Companion.convertExtendedReport(report))
+        BugseeSDK.upload(report.underlyingReport)
     }
 
 
     // Report fields filter
+    @Synchronized
     public actual fun setReportFieldsPreFilter(filler: BugseeReportFieldsFiller?) {
         reportFieldsFiller = filler
-        synchronizeReportFilter()
+        synchronizeReportHandler()
     }
 
+    @Synchronized
     public actual fun setReportFieldsPostFilter(filter: BugseeReportFieldsFilter?) {
         reportFieldsFilter = filter
-        synchronizeReportFilter()
+        synchronizeReportHandler()
     }
 
-    private fun synchronizeReportFilter() {
-        if (reportFieldsFiller == null && reportFieldsFilter == null) {
-            BugseeSDK.setReportFieldsFilter(null)
+    // 7.x folds the 6.x report fields filter and attachments provider into a single
+    // ReportHandler: the pre-filter runs before the report is created, the post-filter
+    // and the attachments provider after. The completion callback is always invoked.
+    private fun synchronizeReportHandler() {
+        if (reportFieldsFiller == null && reportFieldsFilter == null && attachmentsProvider == null) {
+            BugseeSDK.setReportHandler(null)
             return
         }
 
-        BugseeSDK.setReportFieldsFilter(
-            object : ReportFieldsFilter {
-                override fun addFieldsBeforeReportCreated(
-                    p0: ReportFields?,
-                    p1: OnChangeReportFieldsListener?
-                ) {
-                    // Use copy here to avoid race conditions
-                    // in the logic below
-                    val filler = reportFieldsFiller
-
-                    if (filler == null || p0 == null) {
-                        p1?.onChanged(p0)
-                        return
+        BugseeSDK.setReportHandler(object : ReportHandler {
+            override fun onBeforeReportCreated(report: Report, isTerminating: Boolean, completionCallback: Runnable) {
+                try {
+                    reportFieldsFiller?.let { filler ->
+                        val original = BugseeAndroidUtils.convertReportFieldsFromNative(report)
+                        val fields = BugseeAndroidUtils.convertReportFieldsFromNative(report)
+                        filler.invoke(fields)
+                        BugseeAndroidUtils.applyReportFieldsToNative(fields, original, report)
                     }
-
-                    val convertedFields = BugseeAndroidUtils.convertReportFieldsFromNative(p0)
-                    filler.invoke(convertedFields)
-
-                    p1?.onChanged(BugseeAndroidUtils.convertReportFieldsToNative(convertedFields))
-                }
-
-                override fun changeFieldsAfterReportCreated(
-                    p0: ReportFields?,
-                    p1: OnChangeReportFieldsListener?
-                ) {
-                    val filter = reportFieldsFilter
-
-                    if (filter == null || p0 == null) {
-                        p1?.onChanged(p0);
-                        return
-                    }
-
-                    val convertedFields = BugseeAndroidUtils.convertReportFieldsFromNative(p0)
-                    filter.invoke(convertedFields)
-
-                    p1?.onChanged(BugseeAndroidUtils.convertReportFieldsToNative(convertedFields))
+                } catch (e: Throwable) {
+                    Logger.e(TAG, "exception during report fields pre-filter execution", e)
+                } finally {
+                    completionCallback.run()
                 }
             }
-        )
+
+            override fun onAfterReportCreated(report: Report, isTerminating: Boolean, completionCallback: Runnable) {
+                // The post-filter and the attachments provider were independent hooks in 6.x:
+                // a failure in one must not cancel the other.
+                try {
+                    try {
+                        reportFieldsFilter?.let { filter ->
+                            val original = BugseeAndroidUtils.convertReportFieldsFromNative(report)
+                            val fields = BugseeAndroidUtils.convertReportFieldsFromNative(report)
+                            BugseeAndroidUtils.applyReportFieldsToNative(filter.invoke(fields), original, report)
+                        }
+                    } catch (e: Throwable) {
+                        Logger.e(TAG, "exception during report fields post-filter execution", e)
+                    }
+
+                    try {
+                        attachmentsProvider?.invoke(BugseeAndroidUtils.convertReport(report))?.let { attachments ->
+                            BugseeAndroidUtils.addProviderAttachments(attachments, report)
+                        }
+                    } catch (e: Throwable) {
+                        Logger.e(TAG, "exception during report attachments provider execution", e)
+                    }
+                } finally {
+                    completionCallback.run()
+                }
+            }
+        })
     }
 
 
     // View hierarchy management
     public actual fun captureViewHierarchy() {
         BugseeSDK.captureViewHierarchy()
+    }
+}
+
+// androidx.fragment is optional for apps, as it is for the Android SDK, so the library does not
+// depend on it and recognizes a fragment by its class.
+private object AndroidXFragment {
+    private val fragmentClass: Class<*>? = try {
+        Class.forName("androidx.fragment.app.Fragment", false, AndroidXFragment::class.java.classLoader)
+    } catch (e: ClassNotFoundException) {
+        null
+    } catch (e: LinkageError) {
+        null
+    }
+
+    fun isFragment(value: Any): Boolean = fragmentClass?.isInstance(value) == true
+}
+
+// The SDK's sanitizer is a stateless singleton that works in any SDK state; it is looked up on each
+// call, as the SDK's own filter example does.
+private object DefaultNetworkSanitizer : BugseeNetworkSanitizer {
+    override fun sanitize(event: BugseeNetworkEvent) {
+        BugseeSDK.getDefaultNetworkSanitizer().sanitize(event.underlyingEvent)
     }
 }

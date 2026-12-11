@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Publish both KMP modules to Maven Central (Sonatype Central Portal):
+# Publish the KMP modules to Maven Central (Sonatype Central Portal):
 #   com.bugsee:bugsee-kotlin-multiplatform:<version from version.txt>
 #   com.bugsee:bugsee-kotlin-multiplatform-protect:<version from version.txt>
+#   com.bugsee:bugsee-kotlin-multiplatform-feedback:<version from version.txt>
+#   com.bugsee:bugsee-kotlin-multiplatform-compose:<version from version.txt>
 #
 # Targets per module: androidRelease, iosArm64, iosX64, iosSimulatorArm64, kotlinMultiplatform.
 #
@@ -24,9 +26,9 @@
 #   RELEASE=true  -> publish version.txt value as-is (e.g. 0.1.0)
 #   unset / false -> publish with a -SNAPSHOT suffix (e.g. 0.1.0-SNAPSHOT)
 #
-# A SNAPSHOT can only be published with --local: maven-publish 0.29.0 rejects
-# SNAPSHOTs on the Central Portal ("Snapshots are not supported when publishing
-# through the central portal"), so a remote SNAPSHOT publish is refused up front.
+# A SNAPSHOT can only be published with --local: the Central Portal accepts
+# SNAPSHOTs only for namespaces with snapshots enabled, and com.bugsee does not
+# have them, so a remote SNAPSHOT publish is refused up front (see .github/CI.md).
 #
 # Usage:
 #   RELEASE=true scripts/deploy.sh        # tests, then release publish to Maven Central
@@ -40,7 +42,7 @@ cd "$REPO_ROOT"
 
 # ---------- JAVA_HOME ----------
 if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1; then
-    for v in 21 17 11; do
+    for v in 21 17; do
         candidate="$(/usr/libexec/java_home -v "$v" 2>/dev/null || true)"
         if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
             export JAVA_HOME="$candidate"
@@ -49,7 +51,7 @@ if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1;
     done
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
-    echo "error: JDK 11+ required" >&2
+    echo "error: JDK 17+ required" >&2
     exit 1
 fi
 
@@ -98,13 +100,13 @@ else
 fi
 export RELEASE="$RELEASE_FLAG"
 
-MODULES=(":library" ":library-protect")
+MODULES=(":library" ":library-protect" ":library-feedback" ":library-compose")
 echo "RELEASE=$RELEASE_FLAG  ->  publishing $EFFECTIVE_VERSION for: ${MODULES[*]}"
 
 # ---------- credential sanity check (remote publish only) ----------
 if [ "$LOCAL_ONLY" = "0" ]; then
     if [ "$RELEASE_FLAG" != "true" ]; then
-        echo "error: cannot publish $EFFECTIVE_VERSION to Maven Central — the Central Portal does not accept SNAPSHOTs with this plugin version" >&2
+        echo "error: cannot publish $EFFECTIVE_VERSION to Maven Central — snapshots are not enabled for the com.bugsee namespace on the Central Portal" >&2
         echo "       set RELEASE=true for a release, or pass --local for a SNAPSHOT smoke test" >&2
         exit 1
     fi

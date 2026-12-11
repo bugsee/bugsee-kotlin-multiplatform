@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run tests for every publishable module (:library and :library-protect) on CI
+# Run tests for every publishable module (:library, :library-protect, :library-feedback, :library-compose) on CI
 # simulators for both platforms:
 #   - Android: Robolectric (JVM-hosted Android runtime simulator)
 #   - iOS:     Xcode simulator — iosSimulatorArm64 on Apple Silicon, iosX64 on Intel
@@ -17,7 +17,7 @@ cd "$REPO_ROOT"
 
 # ---------- JAVA_HOME ----------
 if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1; then
-    for v in 21 17 11; do
+    for v in 21 17; do
         candidate="$(/usr/libexec/java_home -v "$v" 2>/dev/null || true)"
         if [ -n "$candidate" ] && [ -x "$candidate/bin/javac" ]; then
             export JAVA_HOME="$candidate"
@@ -26,7 +26,7 @@ if [ -z "${JAVA_HOME:-}" ] && command -v /usr/libexec/java_home >/dev/null 2>&1;
     done
 fi
 if [ -z "${JAVA_HOME:-}" ]; then
-    echo "error: JDK 11+ required. Install with: brew install openjdk@21" >&2
+    echo "error: JDK 17+ required. Install with: brew install openjdk@21" >&2
     exit 1
 fi
 
@@ -54,12 +54,17 @@ case "$ARCH" in
 esac
 
 # Every publishable KMP module must be covered on both CI simulators.
-MODULES=(":library" ":library-protect")
+MODULES=(":library" ":library-protect" ":library-feedback" ":library-compose")
 IOS_TASKS=()
 ANDROID_TASKS=()
 for m in "${MODULES[@]}"; do
     IOS_TASKS+=("$m:$IOS_TEST_NAME")
-    ANDROID_TASKS+=("$m:testDebugUnitTest")
+    # Robolectric tests run for every module with an androidHostTest source set. The Android-KMP
+    # library plugin creates testAndroidHostTest only when the module enables withHostTest, so a
+    # module with tests but without it fails here with "task not found" instead of being skipped.
+    if [ -d "${m#:}/src/androidHostTest" ]; then
+        ANDROID_TASKS+=("$m:testAndroidHostTest")
+    fi
 done
 
 # ---------- arg parsing ----------
@@ -84,8 +89,19 @@ fi
 # ---------- run ----------
 ANDROID_STATUS="skipped"
 IOS_STATUS="skipped"
+BUILD_LOGIC_STATUS="skipped"
 
 if [ "$RUN_ANDROID" = "1" ]; then
+    # JVM-only, so it rides with the Android lane: the launch options generator in buildSrc.
+    echo ""
+    echo "=== Build logic tests (buildSrc) ==="
+    if ./gradlew -p buildSrc test "${GRADLE_ARGS[@]}"; then
+        BUILD_LOGIC_STATUS="passed"
+    else
+        BUILD_LOGIC_STATUS="failed"
+    fi
+
+
     echo ""
     echo "=== Android tests (Robolectric): ${ANDROID_TASKS[*]} ==="
     if ./gradlew "${ANDROID_TASKS[@]}" "${GRADLE_ARGS[@]}"; then
@@ -108,11 +124,12 @@ fi
 echo ""
 echo "=== Summary ==="
 printf "  %-10s %s\n" "android:" "$ANDROID_STATUS"
+printf "  %-10s %s\n" "buildSrc:" "$BUILD_LOGIC_STATUS"
 printf "  %-10s %s (%s on %s)\n" "ios:" "$IOS_STATUS" "$IOS_TEST_NAME" "$ARCH"
 echo "  modules:   ${MODULES[*]}"
 echo ""
-echo "Reports: */build/reports/tests/"
+echo "Reports: */build/reports/tests/, buildSrc/build/reports/tests/"
 
-if [ "$ANDROID_STATUS" = "failed" ] || [ "$IOS_STATUS" = "failed" ]; then
+if [ "$ANDROID_STATUS" = "failed" ] || [ "$IOS_STATUS" = "failed" ] || [ "$BUILD_LOGIC_STATUS" = "failed" ]; then
     exit 1
 fi

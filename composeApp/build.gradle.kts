@@ -1,60 +1,46 @@
-import org.gradle.kotlin.dsl.implementation
-import org.jetbrains.compose.desktop.application.dsl.TargetFormat
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import com.bugsee.gradle.SampleBugseeConfig
+import com.bugsee.gradle.localProperty
+import com.bugsee.gradle.sampleBugseeEndpoint
+import com.codingfeline.buildkonfig.compiler.FieldSpec
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// The shared UI of the sample: an Android-KMP library used by :androidApp, and the iOS framework
+// that iosApp links. Since AGP 9 the Android application itself lives in :androidApp.
 plugins {
-    alias(libs.plugins.androidApplication)
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.androidMultiplatformLibrary)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    alias(libs.plugins.kotlinCocoapods)
-
-    alias(libs.plugins.bugsee.gradle.plugin)
+    alias(libs.plugins.buildKonfig)
 }
 
 group = "com.bugsee.kmp.sample"
 version = "1.0-SNAPSHOT"
 
 kotlin {
-    androidTarget {
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
+    // SampleSettings and AppLogger are expect objects.
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
+
+    android {
+        namespace = "com.bugsee.kmp.sample.shared"
+        compileSdk = libs.versions.sample.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
+        // Compose resources (composeResources/) are packaged as Android assets.
+        androidResources {
+            enable = true
+        }
     }
 
-    iosArm64()
-//    iosSimulatorArm64()
-
-    cocoapods {
-        summary = "Kotlin sample project with CocoaPods Compose dependencies"
-        homepage = "https://github.com/Kotlin/kotlin-with-cocoapods-compose-sample"
-
-        podfile = project.file("../iosApp/Podfile")
-
-        ios.deploymentTarget = "16.6"
-
-        /*
-         * https://youtrack.jetbrains.com/issue/KT-41830/
-         * Only link against pods the library (bugsee) depends on.
-         */
-        pod("Bugsee") {
-            version = libs.versions.bugsee.ios.get()
-        }
-
-        /*
-         * If you want to debug Bugsee XCF,
-         * then create local Bugsee pod,
-         * and use below pod module description
-         */
-//        pod("Bugsee") {
-//            version = "26.0.0"
-//            source = path(project.file("/Users/dsheikherev/WorkDir/Cocoapods/Local/Bugsee"))
-//            extraOpts += listOf("-compiler-option", "-fmodules")
-//        }
-
-        framework {
+    // Built into iosApp by the embedAndSignAppleFrameworkForXcode build phase. Bugsee comes in
+    // transitively from :library's SwiftPM dependency, through the linkage package in iosApp.
+    // Device and Apple-silicon simulator; the build phase picks the one Xcode builds for.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
             baseName = "ComposeApp"
             isStatic = true
         }
@@ -62,29 +48,30 @@ kotlin {
 
     sourceSets {
         androidMain.dependencies {
-            implementation(compose.preview)
+            // BackHandler for the system Back (SampleBackHandler).
             implementation(libs.androidx.activity.compose)
-//            implementation("io.ktor:ktor-client-android:${libs.versions.ktor.get()}")
             implementation("io.ktor:ktor-client-android:${libs.versions.ktor3.get()}")
+            // WebSockets: the Android engine has none (see SampleHttpClients).
+            implementation("io.ktor:ktor-client-okhttp:${libs.versions.ktor3.get()}")
         }
 
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
-            implementation(compose.components.uiToolingPreview)
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.material3)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.components.resources)
+            implementation(libs.compose.ui.tooling.preview)
             implementation(project(":library"))
             implementation(project(":library-protect"))
-//            implementation(libs.ktor.client.core)
+            implementation(project(":library-feedback"))
+            implementation(project(":library-compose"))
             implementation(libs.ktor3.client.core)
             implementation(libs.ktor3.client.websockets)
             implementation(libs.kotlinx.coroutines.core)
         }
 
         iosMain.dependencies {
-//            implementation("io.ktor:ktor-client-darwin:${libs.versions.ktor.get()}")
             implementation("io.ktor:ktor-client-darwin:${libs.versions.ktor3.get()}")
         }
 
@@ -96,52 +83,38 @@ kotlin {
     }
 }
 
-android {
-    namespace = "com.bugsee.kmp.sample"
-    compileSdk = libs.versions.android.compileSdk.get().toInt()
+// The Bugsee apps the sample reports to come from local.properties (see SampleBugseeConfig), so no
+// app token is committed. A blank value means unset.
+val sampleAndroidToken: String = localProperty(SampleBugseeConfig.ANDROID_TOKEN).orEmpty()
+val sampleIosToken: String = localProperty(SampleBugseeConfig.IOS_TOKEN).orEmpty()
+val sampleEndpoint: String = sampleBugseeEndpoint.orEmpty()
 
-    defaultConfig {
-        applicationId = "com.bugsee.kmp.sample"
-        minSdk = libs.versions.android.minSdk.get().toInt()
-        targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "1.0"
-    }
-
-    packaging {
-        resources {
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-    }
-
-    buildTypes {
-        debug {
-            // Enables code-related app optimization.
-//            isMinifyEnabled = true
-
-            // Enables resource shrinking.
-//            isShrinkResources = true
-
-//            proguardFiles(
-//                // Default file with automatically generated optimization rules.
-//                getDefaultProguardFile("proguard-android-optimize.txt"),
-//            )
-        }
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    bugsee {
-        appToken("629d2d4a-8804-4210-8951-3b3c3f83761a")
-        endpoint = "https://apidev.bugsee.com"  // custom endpoint (optional) "https://apidev.bugsee.com"
-        debug = true                         // enable plugin debug logging
-        ndk(true)                             // upload NDK debug symbols
+// Generates `com.bugsee.kmp.sample.SampleConfig` in commonMain; Platform.*.kt read it.
+buildkonfig {
+    packageName = "com.bugsee.kmp.sample"
+    objectName = "SampleConfig"
+    defaultConfigs {
+        buildConfigField(FieldSpec.Type.STRING, "androidToken", sampleAndroidToken)
+        buildConfigField(FieldSpec.Type.STRING, "iosToken", sampleIosToken)
+        buildConfigField(FieldSpec.Type.STRING, "endpoint", sampleEndpoint)
     }
 }
 
-dependencies {
-    debugImplementation(compose.uiTooling)
+// The iosApp scheme's Build post-action uploads the dSYMs with the token and API base in this
+// file. It is written when Xcode builds the Kotlin framework, which comes before the post-action,
+// so the upload follows local.properties like the app does.
+val writeIosSymbolUploadConfig = tasks.register("writeIosSymbolUploadConfig") {
+    val token = sampleIosToken
+    val endpoint = sampleEndpoint
+    val output = layout.buildDirectory.file("bugsee/ios-symbol-upload.properties")
+    inputs.property("token", token)
+    inputs.property("endpoint", endpoint)
+    outputs.file(output)
+    doLast {
+        output.get().asFile.writeText("token=$token\nendpoint=$endpoint\n")
+    }
+}
+
+tasks.matching { it.name == "embedAndSignAppleFrameworkForXcode" }.configureEach {
+    dependsOn(writeIosSymbolUploadConfig)
 }
