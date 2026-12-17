@@ -42,10 +42,9 @@ kotlin {
         }
     }
 
-    // iOS target set MUST match :library (this module depends on it transitively),
-    // so device + both simulator slices are all published.
+    // iOS target set MUST match :library (this module depends on it transitively): the device
+    // and the Apple-silicon simulator.
     iosArm64()
-    iosX64()
     iosSimulatorArm64()
 
     sourceSets {

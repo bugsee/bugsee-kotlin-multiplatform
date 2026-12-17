@@ -96,11 +96,10 @@ kotlin {
         }
     }
 
-    // Published iOS targets — device (arm64) + both simulator slices so
-    // consumers can link against the artifact from the iOS simulator as well
-    // as real devices.
+    // Published iOS targets: the device (arm64) and the Apple-silicon simulator. There is no
+    // iosX64 (the simulator on Intel Macs): Compose Multiplatform publishes none since 1.11, and
+    // every published file counts toward Maven Central's monthly publishing limits.
     iosArm64()
-    iosX64()
     iosSimulatorArm64()
 
     sourceSets {

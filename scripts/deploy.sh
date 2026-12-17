@@ -5,7 +5,7 @@
 #   com.bugsee:bugsee-kotlin-multiplatform-feedback:<version from version.txt>
 #   com.bugsee:bugsee-kotlin-multiplatform-compose:<version from version.txt>
 #
-# Targets per module: androidRelease, iosArm64, iosX64, iosSimulatorArm64, kotlinMultiplatform.
+# Targets per module: androidRelease, iosArm64, iosSimulatorArm64, kotlinMultiplatform.
 #
 # Required credentials in ~/.gradle/gradle.properties (env-var form in parens
 # works only for the maven-portal keys — the classic signing.* names contain

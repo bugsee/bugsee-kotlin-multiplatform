@@ -21,7 +21,7 @@ compose-multiplatform = "1.12.2"
 # What the published Compose libraries (library-protect, library-compose) compile against and
 # declare in their POMs: the oldest Compose they support. An app with a newer Compose gets its own
 # version through dependency resolution; raising this would move every consumer onto it (1.12
-# needs compileSdk 37 and AGP 9.1+, and publishes no iosX64, which the libraries still build).
+# needs compileSdk 37 and AGP 9.1+).
 # library-compose reaches compose-ui internals for the iOS view hierarchy:
 # scripts/test-compose-versions.sh checks newer versions against them.
 compose-multiplatform-libraries = "1.9.3"
