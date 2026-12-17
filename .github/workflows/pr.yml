@@ -38,7 +38,7 @@ jobs:
       - name: Check the Bugsee SwiftPM package
         run: bash ./scripts/check-swiftpm-remote.sh
 
-      # Android release AAR + iosArm64/iosX64/iosSimulatorArm64 klibs — covers
+      # Android release AAR + iosArm64/iosSimulatorArm64 klibs — covers
       # the device slice, which the simulator test run below never compiles.
       - name: Build
         run: bash -xe ./scripts/build.sh

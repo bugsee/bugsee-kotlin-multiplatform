@@ -8,7 +8,7 @@ Kotlin Multiplatform (KMP) wrapper library around native Bugsee crash reporting 
 
 ## Modules
 
-- **library/** — Core KMP library (`com.bugsee.kmp`). Targets: `android` (the Android-KMP library plugin `com.android.kotlin.multiplatform.library`), `iosArm64`, `iosX64`, `iosSimulatorArm64`. Uses explicit API mode and `-Xexpect-actual-classes` compiler flag. `library-protect` and `library-feedback` use the same plugin.
+- **library/** — Core KMP library (`com.bugsee.kmp`). Targets: `android` (the Android-KMP library plugin `com.android.kotlin.multiplatform.library`), `iosArm64`, `iosSimulatorArm64`; no `iosX64` (the Intel-Mac simulator; dropped after 0.2.0, as every published file counts toward Maven Central's monthly limits). Uses explicit API mode and `-Xexpect-actual-classes` compiler flag. `library-protect` and `library-feedback` use the same plugin.
 - **library-feedback/** — Optional feedback (in-app chat) artifact (`com.bugsee.kmp.feedback.BugseeFeedback`): wraps the SDK 7 Feedback add-ons, `com.bugsee:bugsee-android-feedback` (reached through `Bugsee.ext(Feedback)`) and the Swift package `github.com/bugsee/feedback-spm` (imported as `swiftPMImport.com.bugsee.library.feedback`). Depends on `:library`.
 - **library-protect/** — Compose helper that hides content from recordings (`BugseeProtect`). Depends on `:library`, and on iOS on `:library-compose` (`bugseeSecureHierarchy()`, below).
 - **library-compose/** — Compose view hierarchy artifact (`com.bugsee.kmp.compose`): `Modifier.bugseeTag`, and on iOS the Compose tree the SDK cannot see (below). Depends on `:library`; apps with native UI do not need it.
@@ -104,7 +104,7 @@ Filters transform events in-place (return modified or null to suppress). Listene
 
 ## Key Build Configuration
 
-- Kotlin: 2.4.21, Compose Multiplatform: 1.12.2 (plugin and sample; `compose-multiplatform` in the catalog). `library-protect` and `library-compose` compile against and declare Compose 1.9.3 (`compose-multiplatform-libraries`), without the Compose Multiplatform plugin, so their consumers are not moved onto 1.12, which needs compileSdk 37 and AGP 9.1+ and publishes no `iosX64`; `library` has no Compose dependency. `library-compose` applies the Compose compiler plugin only because its iOS tests compose content (its own code has no `@Composable`)
+- Kotlin: 2.4.21, Compose Multiplatform: 1.12.2 (plugin and sample; `compose-multiplatform` in the catalog). `library-protect` and `library-compose` compile against and declare Compose 1.9.3 (`compose-multiplatform-libraries`), without the Compose Multiplatform plugin, so their consumers are not moved onto 1.12, which needs compileSdk 37 and AGP 9.1+; `library` has no Compose dependency. `library-compose` applies the Compose compiler plugin only because its iOS tests compose content (its own code has no `@Composable`)
 - Gradle wrapper: 9.6.1 (AGP 9.4 requires ≥ 9.6.0; JDK 17+), AGP 9.4.1. Library modules use `com.android.kotlin.multiplatform.library` (`kotlin { android { … } }`, a single Android variant); the sample app is the plain `com.android.application` module `androidApp` with AGP's built-in Kotlin
 - Android: minSdk 24, compileSdk 35 for the published modules (since AGP 9, `android.aar.metadata.defaultMinCompileSdkToCompileSdk` being on by default, every library AAR declares its compileSdk as `minCompileSdk`, so consumers must compile against 35 or later; `MIGRATION.md` states this requirement) and 37 for the sample (`sample-compileSdk`), JVM target 1.8 (library) / 11 (sample)
 - iOS: deployment target 15.0 (library), 16.6 (sample)
