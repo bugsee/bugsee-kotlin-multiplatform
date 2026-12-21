@@ -112,7 +112,7 @@ the chosen branch), so keep `release` merged up from `main`.
 
 After a successful publish, the separate `update-sdk-metadata` job runs the shared
 action `bugsee/.github/actions/update-sdk-metadata` (pinned by commit SHA) to set
-`latest` in `https://download.bugsee.com/sdk/meta/kmp/versions.json`. The version
+`latest` in `https://download.bugsee.com/sdk/meta/kmp/latest.json`. The version
 comes from the `deploy` job's `version` output (the `version.txt` value that was
 published). The job holds no secret except its AWS OIDC token, and runs only when
 `deploy` succeeded (this workflow has no dry-run mode).

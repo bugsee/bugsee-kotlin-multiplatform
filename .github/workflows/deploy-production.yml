@@ -183,7 +183,7 @@ jobs:
           echo "::error::$VERSION is not on Maven Central after 90 minutes, so latest was NOT updated. Re-run the failed jobs of this run once it is."
           exit 1
 
-      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14
+      - uses: bugsee/.github/actions/update-sdk-metadata@71c0c24040c1328185cee93453d6fa1f9a60f61e # bugsee/.github#14
         with:
           sdk: kmp
           version: ${{ needs.deploy.outputs.version }}
