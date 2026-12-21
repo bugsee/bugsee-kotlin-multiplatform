@@ -155,15 +155,28 @@ jobs:
     permissions:
       id-token: write
     steps:
+      - name: Check the role is configured
+        env:
+          ROLE: ${{ vars.SDK_METADATA_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE" ]; then
+            echo "::error::SDK_METADATA_ROLE_ARN is not set on the sdk-metadata environment, so latest was NOT updated. Set it, then re-run the failed jobs of this run."
+            exit 1
+          fi
+
       - name: Wait for the release on Maven Central
         env:
           VERSION: ${{ needs.deploy.outputs.version }}
         run: |
           url="https://repo1.maven.org/maven2/com/bugsee/bugsee-kotlin-multiplatform/$VERSION/bugsee-kotlin-multiplatform-$VERSION.pom"
-          for _ in $(seq 1 90); do
-            if curl -fsSIL -o /dev/null "$url"; then
+          deadline=$((SECONDS + 90 * 60))
+          while :; do
+            if curl -fsSIL --connect-timeout 10 --max-time 30 -o /dev/null "$url"; then
               echo "$VERSION is on Maven Central."
               exit 0
+            fi
+            if [ $((SECONDS + 60)) -ge "$deadline" ]; then
+              break
             fi
             sleep 60
           done
