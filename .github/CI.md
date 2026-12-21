@@ -119,9 +119,12 @@ published). The job holds no secret except its AWS OIDC token, and runs only whe
 
 It uses the `sdk-metadata` environment with variable `SDK_METADATA_ROLE_ARN`
 (role `bugsee-sdk-metadata-kmp`, from `iam/sdk-metadata-roles.yaml` in
-bugsee/.github). Until the variable is set the action warns and does nothing.
+bugsee/.github). Until the variable is set the job fails.
 Because the release is dispatched from `release`, the environment's deployment
-branch policy must allow `release` (in addition to `main` and `v*`).
+branch policy must allow exactly `release`, the same rule as `production`.
+The job first waits up to 90 minutes for the version's POM on Maven Central, so
+`latest` never names a version Gradle cannot resolve yet; on a timeout it fails
+and *Re-run failed jobs* finishes it.
 
 ## Environment and secrets
 

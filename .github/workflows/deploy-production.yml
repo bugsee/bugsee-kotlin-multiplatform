@@ -142,16 +142,35 @@ jobs:
   # Its own job so the only credential it sees is its AWS OIDC token, never the
   # Maven Central or signing secrets. This workflow has no dry-run mode: every
   # run is a real publish, and the job runs only if `deploy` succeeded.
+  # Maven Central serves an auto-released version only after a sync, so the job
+  # first waits (up to 90 minutes) for the POM: `latest` must not move before
+  # Gradle can resolve it. On a timeout it fails; "Re-run failed jobs" later.
   update-sdk-metadata:
     name: update SDK version file
     needs: deploy
     if: ${{ needs.deploy.result == 'success' }}
     runs-on: ubuntu-24.04
     environment: sdk-metadata
+    timeout-minutes: 100
     permissions:
       id-token: write
     steps:
-      - uses: bugsee/.github/actions/update-sdk-metadata@20b088fb7771a07dea93f15a3be4657eea3c0d56 # bugsee/.github#14
+      - name: Wait for the release on Maven Central
+        env:
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          url="https://repo1.maven.org/maven2/com/bugsee/bugsee-kotlin-multiplatform/$VERSION/bugsee-kotlin-multiplatform-$VERSION.pom"
+          for _ in $(seq 1 90); do
+            if curl -fsSIL -o /dev/null "$url"; then
+              echo "$VERSION is on Maven Central."
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::$VERSION is not on Maven Central after 90 minutes, so latest was NOT updated. Re-run the failed jobs of this run once it is."
+          exit 1
+
+      - uses: bugsee/.github/actions/update-sdk-metadata@0b6a0d55eeaea3c533940af87befe5f26e7017f2 # bugsee/.github#14
         with:
           sdk: kmp
           version: ${{ needs.deploy.outputs.version }}
