@@ -168,6 +168,11 @@ jobs:
         env:
           VERSION: ${{ needs.deploy.outputs.version }}
         run: |
+          # The action leaves latest alone for a pre-release, so there is nothing to wait for.
+          case "$VERSION" in *-*)
+            echo "$VERSION is a pre-release: latest is not changed, so no wait."
+            exit 0
+          esac
           url="https://repo1.maven.org/maven2/com/bugsee/bugsee-kotlin-multiplatform/$VERSION/bugsee-kotlin-multiplatform-$VERSION.pom"
           deadline=$((SECONDS + 90 * 60))
           while :; do
