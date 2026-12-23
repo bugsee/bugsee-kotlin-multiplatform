@@ -7,7 +7,7 @@ repo's own `scripts/{build,test,deploy}.sh`, so CI and local runs stay identical
 |---|---|---|---|---|
 | `pr.yml` | any PR (stacked PRs included) | — | `false` | `check-swiftpm-remote.sh` + `build.sh` + `test.sh all` |
 | `main.yml` | push to `main` / `nextgen`, manual | — | `false` | `build.sh` + `test.sh all` + `deploy.sh --local` (mavenLocal) |
-| `deploy-production.yml` | manual dispatch from `release` | `production` | `true` | `build.sh` + `test.sh all` + `deploy.sh --skip-tests` (publish + auto-release to Maven Central) |
+| `deploy-production.yml` | manual dispatch from `release` | `production` | `true` | `build.sh` + `test.sh all` + `deploy.sh --skip-tests` (publish + auto-release to Maven Central), then the `update-sdk-metadata` job sets `latest` in the SDK version file (`sdk-metadata` environment) |
 | `compose-versions.yml` | PRs touching the catalog or the Compose view hierarchy, manual | — | — | `test-compose-versions.sh` (the iOS view hierarchy tests linked against several Compose Multiplatform versions) |
 
 `test.sh all` = Robolectric unit tests (`testAndroidHostTest` in every module with an
@@ -107,6 +107,24 @@ the same version.
 
 The workflow file must exist on `release` for step 2 (dispatch runs the file from
 the chosen branch), so keep `release` merged up from `main`.
+
+## SDK version file
+
+After a successful publish, the separate `update-sdk-metadata` job runs the shared
+action `bugsee/.github/actions/update-sdk-metadata` (pinned by commit SHA) to set
+`latest` in `https://download.bugsee.com/sdk/meta/kmp/latest.json`. The version
+comes from the `deploy` job's `version` output (the `version.txt` value that was
+published). The job holds no secret except its AWS OIDC token, and runs only when
+`deploy` succeeded (this workflow has no dry-run mode).
+
+It uses the `sdk-metadata` environment with variable `SDK_METADATA_ROLE_ARN`
+(role `bugsee-sdk-metadata-kmp`, from `iam/sdk-metadata-roles.yaml` in
+bugsee/.github). Until the variable is set the job fails.
+Because the release is dispatched from `release`, the environment's deployment
+branch policy must allow exactly `release`, the same rule as `production`.
+The job first waits up to 90 minutes for the version's POM on Maven Central, so
+`latest` never names a version Gradle cannot resolve yet; on a timeout it fails
+and *Re-run failed jobs* finishes it.
 
 ## Environment and secrets
 

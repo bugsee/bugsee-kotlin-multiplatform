@@ -33,6 +33,8 @@ jobs:
     runs-on: macos-26
     environment: production
     timeout-minutes: 120
+    outputs:
+      version: ${{ steps.released.outputs.version }}
 
     # Secrets are deliberately NOT job-level env: that would hand the signing key
     # to every step, including third-party actions. Only the two steps below
@@ -107,6 +109,11 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_PASSWORD }}
         run: bash -e ./scripts/deploy.sh --skip-tests
 
+      # Runs only after the publish step succeeded; read by update-sdk-metadata.
+      - name: Expose released version
+        id: released
+        run: echo "version=$(head -n 1 version.txt | tr -d '[:space:]')" >> "$GITHUB_OUTPUT"
+
       - name: Summary
         run: |
           version="$(head -n 1 version.txt | tr -d '[:space:]')"
@@ -131,3 +138,58 @@ jobs:
             */build/test-results/
           retention-days: 7
           if-no-files-found: ignore
+
+  # Its own job so the only credential it sees is its AWS OIDC token, never the
+  # Maven Central or signing secrets. This workflow has no dry-run mode: every
+  # run is a real publish, and the job runs only if `deploy` succeeded.
+  # Maven Central serves an auto-released version only after a sync, so the job
+  # first waits (up to 90 minutes) for the POM: `latest` must not move before
+  # Gradle can resolve it. On a timeout it fails; "Re-run failed jobs" later.
+  update-sdk-metadata:
+    name: update SDK version file
+    needs: deploy
+    if: ${{ needs.deploy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    environment: sdk-metadata
+    timeout-minutes: 100
+    permissions:
+      id-token: write
+    steps:
+      - name: Check the role is configured
+        env:
+          ROLE: ${{ vars.SDK_METADATA_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE" ]; then
+            echo "::error::SDK_METADATA_ROLE_ARN is not set on the sdk-metadata environment, so latest was NOT updated. Set it, then re-run the failed jobs of this run."
+            exit 1
+          fi
+
+      - name: Wait for the release on Maven Central
+        env:
+          VERSION: ${{ needs.deploy.outputs.version }}
+        run: |
+          # The action leaves latest alone for a pre-release, so there is nothing to wait for.
+          case "$VERSION" in *-*)
+            echo "$VERSION is a pre-release: latest is not changed, so no wait."
+            exit 0
+          esac
+          url="https://repo1.maven.org/maven2/com/bugsee/bugsee-kotlin-multiplatform/$VERSION/bugsee-kotlin-multiplatform-$VERSION.pom"
+          deadline=$((SECONDS + 90 * 60))
+          while :; do
+            if curl -fsSIL --connect-timeout 10 --max-time 30 -o /dev/null "$url"; then
+              echo "$VERSION is on Maven Central."
+              exit 0
+            fi
+            if [ $((SECONDS + 60)) -ge "$deadline" ]; then
+              break
+            fi
+            sleep 60
+          done
+          echo "::error::$VERSION is not on Maven Central after 90 minutes, so latest was NOT updated. Re-run the failed jobs of this run once it is."
+          exit 1
+
+      - uses: bugsee/.github/actions/update-sdk-metadata@c06408712ac253ef7db7341f740ffbc0ca1ba4b7 # bugsee/.github#15
+        with:
+          sdk: kmp
+          version: ${{ needs.deploy.outputs.version }}
+          role-to-assume: ${{ vars.SDK_METADATA_ROLE_ARN }}
