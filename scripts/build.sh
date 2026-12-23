@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build every publishable module (:library, :library-protect, :library-feedback, :library-compose) for all targets
-# (android release, iosArm64, iosX64, iosSimulatorArm64).
+# (android release, iosArm64, iosSimulatorArm64).
 #
 # Usage:
 #   scripts/build.sh             # build only
@@ -51,7 +51,7 @@ for arg in "$@"; do
     esac
 done
 
-# Android release AAR + all three iOS klibs for each module. `assemble` on a
+# Android release AAR + both iOS klibs for each module. `assemble` on a
 # KMP library covers every publishable target without pulling in test tasks.
 TASKS+=(":library:assemble" ":library-protect:assemble" ":library-feedback:assemble" ":library-compose:assemble")
 # The Android sample: :androidApp on top of the :composeApp library, with the Bugsee Gradle

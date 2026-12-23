@@ -2,7 +2,8 @@
 # Run tests for every publishable module (:library, :library-protect, :library-feedback, :library-compose) on CI
 # simulators for both platforms:
 #   - Android: Robolectric (JVM-hosted Android runtime simulator)
-#   - iOS:     Xcode simulator — iosSimulatorArm64 on Apple Silicon, iosX64 on Intel
+#   - iOS:     Xcode simulator — iosSimulatorArm64, so an Apple-silicon Mac (the modules have no
+#              iosX64 target: iOS tests are skipped on Intel Macs, as on Linux)
 #
 # Usage:
 #   scripts/test.sh                  # run android + ios
@@ -43,15 +44,11 @@ if [ -n "${ANDROID_HOME:-}" ]; then
     echo "ANDROID_HOME=$ANDROID_HOME"
 fi
 
-# ---------- iOS simulator task (arch-detected) ----------
-# We run the slice matching the host so the test binary can launch on a booted
-# simulator without Rosetta. CI Mac runners are usually arm64 nowadays.
+# ---------- iOS simulator task ----------
+# The only simulator target is iosSimulatorArm64, which runs on Apple-silicon hosts only (CI's
+# macos-26 runners are arm64).
 ARCH="$(uname -m)"
-case "$ARCH" in
-    arm64)   IOS_TEST_NAME="iosSimulatorArm64Test" ;;
-    x86_64)  IOS_TEST_NAME="iosX64Test" ;;
-    *) echo "error: unsupported host arch '$ARCH' for iOS simulator tests" >&2; exit 1 ;;
-esac
+IOS_TEST_NAME="iosSimulatorArm64Test"
 
 # Every publishable KMP module must be covered on both CI simulators.
 MODULES=(":library" ":library-protect" ":library-feedback" ":library-compose")
@@ -83,6 +80,11 @@ done
 # Only macOS hosts can run Kotlin/Native iOS tests. On Linux CI, skip iOS.
 if [ "$RUN_IOS" = "1" ] && [ "$(uname -s)" != "Darwin" ]; then
     echo "note: host is $(uname -s) — skipping iOS tests (macOS required)"
+    RUN_IOS=0
+fi
+# iosSimulatorArm64 test binaries need an Apple-silicon Mac; there is no iosX64 target.
+if [ "$RUN_IOS" = "1" ] && [ "$ARCH" != "arm64" ]; then
+    echo "note: host arch is $ARCH — skipping iOS tests (Apple-silicon Mac required: no iosX64 target)"
     RUN_IOS=0
 fi
 
