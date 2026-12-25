@@ -1,5 +1,5 @@
 [versions]
-agp = "9.4.1"
+agp = "9.5.3"
 kotlin = "2.4.21"
 # iOS SDK the library links (SwiftPM package github.com/bugsee/spm) and whose option manifest
 # generates BugseeLaunchOptions.
