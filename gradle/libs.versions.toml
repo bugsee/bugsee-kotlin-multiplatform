@@ -71,7 +71,7 @@ androidx-test-runner = { module = "androidx.test:runner", version.ref = "android
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit = { module = "junit:junit", version.ref = "junit" }
 mockito-core = { module = "org.mockito:mockito-core", version.ref = "mockito" }
-mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version = "5.3.1" }
+mockito-kotlin = { module = "org.mockito.kotlin:mockito-kotlin", version = "6.4.0" }
 
 [plugins]
 androidApplication = { id = "com.android.application", version.ref = "agp" }
